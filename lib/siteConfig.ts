@@ -121,13 +121,25 @@ function normalizeConfig(parsed: any): SiteConfig {
   };
 }
 
+let cachedRaw: string | null = null;
+let cachedConfig: SiteConfig = DEFAULT_SITE_CONFIG;
+
 export function getSiteConfig(): SiteConfig {
   if (typeof window === 'undefined') return DEFAULT_SITE_CONFIG;
   try {
     const raw = localStorage.getItem(CONFIG_STORAGE_KEY);
-    if (!raw) return DEFAULT_SITE_CONFIG;
+    if (!raw) {
+      cachedRaw = null;
+      cachedConfig = DEFAULT_SITE_CONFIG;
+      return DEFAULT_SITE_CONFIG;
+    }
+    if (raw === cachedRaw) {
+      return cachedConfig;
+    }
+    cachedRaw = raw;
     const parsed = JSON.parse(raw);
-    return normalizeConfig(parsed);
+    cachedConfig = normalizeConfig(parsed);
+    return cachedConfig;
   } catch (err) {
     console.error('Error loading local site config:', err);
     return DEFAULT_SITE_CONFIG;
@@ -137,7 +149,10 @@ export function getSiteConfig(): SiteConfig {
 export function saveSiteConfigLocally(newConfig: SiteConfig): void {
   if (typeof window === 'undefined') return;
   try {
-    localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(newConfig));
+    const serialized = JSON.stringify(newConfig);
+    cachedRaw = serialized;
+    cachedConfig = newConfig;
+    localStorage.setItem(CONFIG_STORAGE_KEY, serialized);
     window.dispatchEvent(new Event('site-config-updated'));
     broadcastChannel?.postMessage({ type: 'CONFIG_UPDATED' });
   } catch (err) {

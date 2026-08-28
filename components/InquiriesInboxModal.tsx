@@ -1,10 +1,10 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
+  useInquiries,
   InquiryLead,
-  getStoredInquiries,
   updateInquiryStatus,
   deleteInquiry,
   clearAllInquiries,
@@ -34,18 +34,10 @@ interface InquiriesInboxModalProps {
 }
 
 export function InquiriesInboxModal({ isOpen, onClose }: InquiriesInboxModalProps) {
-  const [inquiries, setInquiries] = useState<InquiryLead[]>(() => getStoredInquiries());
+  const inquiries = useInquiries();
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'new' | 'contacted' | 'completed'>('all');
   const [copiedId, setCopiedId] = useState<string | null>(null);
-
-  useEffect(() => {
-    const handleUpdate = () => {
-      setInquiries(getStoredInquiries());
-    };
-    window.addEventListener('inquiries-updated', handleUpdate);
-    return () => window.removeEventListener('inquiries-updated', handleUpdate);
-  }, []);
 
   if (!isOpen) return null;
 

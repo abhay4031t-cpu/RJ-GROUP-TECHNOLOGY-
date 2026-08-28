@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { BrandLogo } from '@/components/BrandLogo';
@@ -14,6 +15,7 @@ import {
   saveInquiry,
 } from '@/lib/inquiries';
 import {
+  DEFAULT_SITE_CONFIG,
   getSiteConfig,
   saveSiteConfig,
   resetSiteConfig,
@@ -61,7 +63,7 @@ export default function AdminDashboardPage() {
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   // Content Configuration state
-  const [siteConfig, setConfigState] = useState<SiteConfig>(getSiteConfig);
+  const [siteConfig, setConfigState] = useState<SiteConfig>(DEFAULT_SITE_CONFIG);
   const [configSaveSuccess, setConfigSaveSuccess] = useState(false);
   const [isSavingConfig, setIsSavingConfig] = useState(false);
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
@@ -79,6 +81,7 @@ export default function AdminDashboardPage() {
       setSession(currentSession);
       setIsCheckingAuth(false);
       setInquiries(getStoredInquiries());
+      setConfigState(getSiteConfig());
 
       // Fetch persistent config from server
       fetchRemoteSiteConfig().then((cfg) => {
@@ -659,11 +662,14 @@ export default function AdminDashboardPage() {
                     Founder Portrait Photo
                   </label>
                   <div className="relative w-full aspect-[4/5] max-w-[220px] mx-auto md:mx-0 rounded-2xl overflow-hidden bg-[#F5F8FC] border border-[#E4E7EC] shadow-sm group">
-                    <img
+                    <Image
                       key={siteConfig.founder.imagePath}
                       src={siteConfig.founder.imagePath || '/abhay-maurya.jpg'}
                       alt={siteConfig.founder.name}
-                      className={`w-full h-full object-cover object-center ${
+                      fill
+                      unoptimized
+                      referrerPolicy="no-referrer"
+                      className={`object-cover object-center ${
                         siteConfig.founder.monochromeEffect ? 'grayscale contrast-125' : ''
                       }`}
                     />

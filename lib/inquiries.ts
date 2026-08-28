@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from 'react';
+
 export interface InquiryLead {
   id: string;
   name: string;
@@ -19,7 +21,7 @@ export const INITIAL_DEMO_INQUIRIES: InquiryLead[] = [
     company: 'Vertex Brands',
     service: 'Website Design & Development',
     message: 'Looking to redesign our luxury brand website with high-performance animations and custom CMS.',
-    timestamp: new Date(Date.now() - 1000 * 60 * 60 * 3).toISOString(),
+    timestamp: '2026-08-27T12:00:00.000Z',
     status: 'new',
   },
   {
@@ -29,25 +31,54 @@ export const INITIAL_DEMO_INQUIRIES: InquiryLead[] = [
     company: 'Growth Accelerate',
     service: 'AI Agents & Automation',
     message: 'We need custom AI customer support agents integrated into our web portal to handle inquiries 24/7.',
-    timestamp: new Date(Date.now() - 1000 * 60 * 60 * 18).toISOString(),
+    timestamp: '2026-08-26T18:30:00.000Z',
     status: 'contacted',
   },
 ];
 
+const EMPTY_INQUIRIES: InquiryLead[] = [];
+let cachedInquiriesRaw: string | null = null;
+let cachedInquiries: InquiryLead[] = INITIAL_DEMO_INQUIRIES;
+
 export function getStoredInquiries(): InquiryLead[] {
-  if (typeof window === 'undefined') return [];
+  if (typeof window === 'undefined') return EMPTY_INQUIRIES;
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) {
       // Seed with initial demo inquiries if empty
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(INITIAL_DEMO_INQUIRIES));
+      const serialized = JSON.stringify(INITIAL_DEMO_INQUIRIES);
+      localStorage.setItem(STORAGE_KEY, serialized);
+      cachedInquiriesRaw = serialized;
+      cachedInquiries = INITIAL_DEMO_INQUIRIES;
       return INITIAL_DEMO_INQUIRIES;
     }
-    return JSON.parse(raw) as InquiryLead[];
+    if (raw === cachedInquiriesRaw) {
+      return cachedInquiries;
+    }
+    cachedInquiriesRaw = raw;
+    cachedInquiries = JSON.parse(raw) as InquiryLead[];
+    return cachedInquiries;
   } catch (err) {
     console.error('Failed to parse inquiries from localStorage:', err);
-    return [];
+    return EMPTY_INQUIRIES;
   }
+}
+
+function subscribeInquiries(callback: () => void) {
+  window.addEventListener('inquiries-updated', callback);
+  window.addEventListener('storage', callback);
+  return () => {
+    window.removeEventListener('inquiries-updated', callback);
+    window.removeEventListener('storage', callback);
+  };
+}
+
+export function useInquiries(): InquiryLead[] {
+  return useSyncExternalStore(
+    subscribeInquiries,
+    getStoredInquiries,
+    () => EMPTY_INQUIRIES
+  );
 }
 
 export function saveInquiry(lead: Omit<InquiryLead, 'id' | 'timestamp' | 'status'>): InquiryLead {
@@ -61,7 +92,10 @@ export function saveInquiry(lead: Omit<InquiryLead, 'id' | 'timestamp' | 'status
 
   const updated = [newLead, ...existing];
   if (typeof window !== 'undefined') {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+    const serialized = JSON.stringify(updated);
+    cachedInquiriesRaw = serialized;
+    cachedInquiries = updated;
+    localStorage.setItem(STORAGE_KEY, serialized);
     window.dispatchEvent(new Event('inquiries-updated'));
   }
   return newLead;
@@ -71,7 +105,10 @@ export function updateInquiryStatus(id: string, status: InquiryLead['status']): 
   const existing = getStoredInquiries();
   const updated = existing.map((item) => (item.id === id ? { ...item, status } : item));
   if (typeof window !== 'undefined') {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+    const serialized = JSON.stringify(updated);
+    cachedInquiriesRaw = serialized;
+    cachedInquiries = updated;
+    localStorage.setItem(STORAGE_KEY, serialized);
     window.dispatchEvent(new Event('inquiries-updated'));
   }
 }
@@ -80,13 +117,18 @@ export function deleteInquiry(id: string): void {
   const existing = getStoredInquiries();
   const updated = existing.filter((item) => item.id !== id);
   if (typeof window !== 'undefined') {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+    const serialized = JSON.stringify(updated);
+    cachedInquiriesRaw = serialized;
+    cachedInquiries = updated;
+    localStorage.setItem(STORAGE_KEY, serialized);
     window.dispatchEvent(new Event('inquiries-updated'));
   }
 }
 
 export function clearAllInquiries(): void {
   if (typeof window !== 'undefined') {
+    cachedInquiriesRaw = null;
+    cachedInquiries = EMPTY_INQUIRIES;
     localStorage.removeItem(STORAGE_KEY);
     window.dispatchEvent(new Event('inquiries-updated'));
   }

@@ -1,33 +1,38 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { SiteConfig, getSiteConfig, fetchRemoteSiteConfig } from '@/lib/siteConfig';
+import { useSyncExternalStore, useEffect } from 'react';
+import {
+  SiteConfig,
+  DEFAULT_SITE_CONFIG,
+  getSiteConfig,
+  fetchRemoteSiteConfig,
+} from '@/lib/siteConfig';
+
+function subscribe(callback: () => void) {
+  window.addEventListener('site-config-updated', callback);
+  window.addEventListener('storage', callback);
+  return () => {
+    window.removeEventListener('site-config-updated', callback);
+    window.removeEventListener('storage', callback);
+  };
+}
+
+function getSnapshot(): SiteConfig {
+  return getSiteConfig();
+}
+
+function getServerSnapshot(): SiteConfig {
+  return DEFAULT_SITE_CONFIG;
+}
 
 export function useSiteConfig(): SiteConfig {
-  const [config, setConfig] = useState<SiteConfig>(() => getSiteConfig());
+  const config = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 
   useEffect(() => {
-    let isMounted = true;
-
-    // Immediately fetch the persistent server configuration
-    fetchRemoteSiteConfig().then((remoteConfig) => {
-      if (isMounted && remoteConfig) {
-        setConfig(remoteConfig);
-      }
+    // Fetch persistent remote config in background
+    fetchRemoteSiteConfig().catch((err) => {
+      console.warn('Could not fetch remote site config:', err);
     });
-
-    const handleUpdate = () => {
-      setConfig(getSiteConfig());
-    };
-
-    window.addEventListener('site-config-updated', handleUpdate);
-    window.addEventListener('storage', handleUpdate);
-
-    return () => {
-      isMounted = false;
-      window.removeEventListener('site-config-updated', handleUpdate);
-      window.removeEventListener('storage', handleUpdate);
-    };
   }, []);
 
   return config;
