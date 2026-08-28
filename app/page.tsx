@@ -15,7 +15,7 @@ import { Footer } from '@/components/Footer';
 
 export default function HomePage() {
   return (
-    <main id="main-content" className="min-h-screen bg-black text-white selection:bg-white selection:text-black">
+    <main id="main-content" className="min-h-screen bg-white text-neutral-900 selection:bg-blue-600 selection:text-white">
       {/* Sticky Navigation Bar */}
       <Navbar />
 

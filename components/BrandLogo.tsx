@@ -6,6 +6,7 @@ import Image from 'next/image';
 interface BrandLogoProps {
   variant?: 'full' | 'compact' | 'stacked' | 'emblem';
   size?: 'sm' | 'md' | 'lg' | 'xl';
+  theme?: 'light' | 'dark';
   showTagline?: boolean;
   className?: string;
   id?: string;
@@ -14,6 +15,7 @@ interface BrandLogoProps {
 export function BrandLogo({
   variant = 'full',
   size = 'md',
+  theme = 'light',
   showTagline = true,
   className = '',
   id = 'brand-logo',
@@ -94,10 +96,12 @@ export function BrandLogo({
     </div>
   );
 
+  const isLight = theme === 'light';
+
   return (
     <div id={id} className={`flex items-center ${currentSize.gap} ${className}`}>
       {/* Visual Logo Mark / Badge */}
-      <div className="relative shrink-0 overflow-hidden rounded-full border border-neutral-700/60 bg-white p-0.5 shadow-lg group-hover:border-neutral-500 transition-colors">
+      <div className={`relative shrink-0 overflow-hidden rounded-full border ${isLight ? 'border-neutral-200 bg-white shadow-sm hover:border-[#155EEF]' : 'border-neutral-700/60 bg-white shadow-lg group-hover:border-neutral-500'} p-0.5 transition-colors`}>
         {!imageError ? (
           <Image
             src="/logo.png"
@@ -119,24 +123,24 @@ export function BrandLogo({
         <div className="flex flex-col leading-none">
           <div className="flex items-center gap-1.5">
             <span
-              className={`font-black tracking-tight text-white ${currentSize.text} uppercase`}
+              className={`font-extrabold tracking-tight ${isLight ? 'text-[#101828]' : 'text-white'} ${currentSize.text} uppercase`}
             >
               RJ GROUP
             </span>
-            <span className="text-[10px] font-mono tracking-widest text-[#C89B3C] font-bold border border-[#C89B3C]/30 bg-[#C89B3C]/10 px-1.5 py-0.5 rounded">
+            <span className={`text-[9px] sm:text-[10px] font-mono tracking-wider font-bold px-1.5 py-0.5 rounded-md ${isLight ? 'text-[#155EEF] bg-[#EFF6FF] border border-[#DBEAFE]' : 'text-[#C9973E] border border-[#C9973E]/30 bg-[#C9973E]/10'}`}>
               TECH
             </span>
           </div>
 
           {showTagline && (
             <div className="flex items-center gap-1.5 mt-1">
-              <span className="h-[1px] w-3 bg-[#C89B3C]/60" />
+              <span className={`h-[1.5px] w-2.5 rounded-full ${isLight ? 'bg-[#C9973E]' : 'bg-[#C9973E]/60'}`} />
               <span
-                className={`font-semibold tracking-[0.2em] text-[#DFC077] uppercase ${currentSize.subtext}`}
+                className={`font-bold tracking-[0.18em] uppercase ${currentSize.subtext} ${isLight ? 'text-[#C9973E]' : 'text-[#DFC077]'}`}
               >
                 Building Trust. Creating Value.
               </span>
-              <span className="h-[1px] w-3 bg-[#C89B3C]/60" />
+              <span className={`h-[1.5px] w-2.5 rounded-full ${isLight ? 'bg-[#C9973E]' : 'bg-[#C9973E]/60'}`} />
             </div>
           )}
         </div>

@@ -5,7 +5,7 @@ export interface ServiceItem {
   shortDesc: string;
   fullDesc: string;
   deliverables: string[];
-  iconName: 'Globe' | 'Bot' | 'Layout' | 'Palette' | 'Server' | 'Cpu';
+  iconName: 'Globe' | 'Bot' | 'Layout' | 'Palette' | 'Server' | 'Cpu' | 'Users' | 'Shield';
 }
 
 export interface PortfolioItem {
@@ -38,58 +38,59 @@ export interface FeaturePillar {
 
 export const SITE_DATA = {
   company: {
-    name: 'RJ GROUP Technology',
+    name: 'RJ GROUP',
     shortName: 'RJ GROUP',
-    tagline: 'TECHNOLOGY',
-    slogan: 'Building Digital Experiences That Move Businesses Forward.',
+    tagline: 'BUILDING TRUST. CREATING VALUE.',
+    techLabel: 'TECH',
+    slogan: 'BUILDING TRUST. CREATING VALUE.',
     subSlogan:
-      'Modern websites, AI-powered solutions and digital experiences designed to help businesses grow.',
+      'RJ GROUP delivers modern digital solutions that help businesses build a stronger online presence, automate operations, and grow digitally.',
     copyrightYear: 2026,
   },
   founder: {
     name: 'Abhay Maurya',
     title: 'Founder of RJ GROUP Technology',
-    roleLabel: 'FOUNDER',
+    roleLabel: 'FOUNDER & LEAD ARCHITECT',
     imagePath: '/abhay-maurya.jpg',
     imageAlt: 'Abhay Maurya - Founder of RJ GROUP Technology',
-    status: 'Available for Select Client Projects',
+    status: 'Direct Founder-Led Execution',
     bioIntro:
-      "Hi, I'm Abhay Maurya, Founder of RJ GROUP Technology. I work with businesses and entrepreneurs to build modern digital experiences that look professional, perform well and help turn visitors into customers.",
+      "Hi, I'm Abhay Maurya, Founder of RJ GROUP. I partner with businesses and entrepreneurs to craft modern digital solutions that establish authority, automate operations, and accelerate digital growth.",
     bioPhilosophy:
-      'I focus on practical digital solutions rather than just attractive designs. Every website, AI tool, and digital workflow is engineered with clear business intent—delivering speed, accessibility, and measurable value for your brand.',
+      'At RJ GROUP, every digital asset is engineered with purpose. We bridge high-end visual design with production-grade web architecture and intelligent AI automation to generate measurable business value.',
     stats: [
       {
-        label: 'Websites',
-        detail: 'Custom digital experiences',
+        label: 'Website Engineering',
+        detail: 'Custom modern digital platforms',
       },
       {
-        label: 'AI Solutions',
-        detail: 'Business automation',
+        label: 'AI & Automation',
+        detail: 'Smart workflow & client agents',
       },
       {
-        label: 'Design',
-        detail: 'Modern UI/UX',
+        label: 'UI/UX & Branding',
+        detail: 'High-converting user interfaces',
       },
       {
-        label: 'Support',
-        detail: 'Ongoing digital assistance',
+        label: 'Partner Network',
+        detail: 'Collaborative agency ecosystem',
       },
     ],
     statement:
-      'I believe every business deserves a digital presence that represents the quality of what it offers.',
+      'We believe trust is built through uncompromising quality, transparent execution, and technology that creates genuine business value.',
   },
   contact: {
-    heading: "LET'S BUILD SOMETHING GREAT.",
+    heading: 'BUILDING TRUST. CREATING VALUE.',
     subheading:
-      'Have an idea, business or project that needs a better digital presence? Let\'s talk.',
+      'Ready to elevate your online presence, automate operations, or join our partner network? Let’s start a conversation.',
     email: 'RJGROUPTECH@gmail.com',
     displayEmail: 'RJGROUPTECH@gmail.com',
-    whatsapp: 'https://wa.me/?text=Hello%20Abhay%2C%20I%20would%20like%20to%20discuss%20a%20project%20with%20RJ%20GROUP%20Technology',
+    whatsapp: 'https://wa.me/?text=Hello%20Abhay%2C%20I%20would%20like%20to%20discuss%20a%20project%20with%20RJ%20GROUP',
     whatsappLabel: 'WhatsApp Chat',
     linkedin: 'https://www.linkedin.com/in/rj-abhay-3092a2289',
     linkedinLabel: 'Abhay Maurya on LinkedIn',
-    location: 'Available Worldwide • Remote & Consultative',
-    responseCommitment: 'Inquiries answered within 24 business hours',
+    location: 'Global Remote Delivery • Headquarters in India',
+    responseCommitment: 'Guaranteed direct founder response within 24 hours',
   },
   services: [
     {
@@ -97,182 +98,182 @@ export const SITE_DATA = {
       number: 'SERVICE 01',
       title: 'Website Design & Development',
       shortDesc:
-        'Create modern, responsive and professional websites for businesses, personal brands, startups and entrepreneurs.',
+        'Custom, fast, and conversion-focused websites engineered with modern frameworks and responsive precision.',
       fullDesc:
-        'End-to-end custom website creation tailored to your exact business goals. Built with modern web standards, lightning-fast loading speeds, clean semantic code, and seamless responsiveness across all screen sizes.',
+        'Complete end-to-end web engineering tailored to your brand identity and business objectives. We build ultra-fast, accessible, and SEO-optimized web applications with modern component architectures.',
       deliverables: [
-        'Custom responsive web architecture',
-        'Mobile-first performance optimization',
-        'SEO-ready semantic structure',
-        'Clean, maintainable codebase',
+        'Modern responsive web application architecture',
+        'Mobile-first performance & speed optimization',
+        'SEO-ready semantic structure & schema',
+        'Clean, scalable, and maintainable codebase',
       ],
       iconName: 'Globe',
     },
     {
       id: 'service-02',
       number: 'SERVICE 02',
-      title: 'AI Agents',
+      title: 'AI Agents & Automation',
       shortDesc:
-        'Build AI-powered assistants and automation solutions that can help businesses handle customer questions, lead generation and repetitive tasks.',
+        'Custom conversational AI agents, smart customer support bots, and automated business workflows.',
       fullDesc:
-        'Deploy intelligent, custom-trained AI agents and conversational interfaces that operate 24/7. Enhance your customer engagement, automate lead qualification, and resolve customer support queries instantly.',
+        'Deploy 24/7 intelligent AI agents that qualify leads, handle complex customer inquiries, and automate repetitive tasks across your digital ecosystem without operational friction.',
       deliverables: [
-        'Custom conversational AI assistants',
-        'Automated customer inquiry handling',
-        'Intelligent lead qualification bots',
-        'Seamless integration with your digital presence',
+        'Custom-trained business AI agents & bots',
+        'Automated lead qualification & routing',
+        '24/7 customer support automation',
+        'Seamless CRM & communication integrations',
       ],
       iconName: 'Bot',
     },
     {
       id: 'service-03',
       number: 'SERVICE 03',
-      title: 'Landing Pages',
+      title: 'Hosting & Maintenance',
       shortDesc:
-        'High-converting landing pages designed for products, services, campaigns and businesses.',
+        'Reliable cloud hosting setup, security hardening, domain management, and ongoing technical support.',
       fullDesc:
-        'Focused, purpose-built landing pages designed to capture attention and convert traffic. Every visual element, typography hierarchy, and call-to-action is structured around persuasive clarity and frictionless user journeys.',
+        'Keep your digital infrastructure running at peak performance. We manage deployment, SSL certificates, security protocols, DNS routing, and routine maintenance so you can focus entirely on growth.',
       deliverables: [
-        'Conversion-optimized layout structure',
-        'Clear value proposition hierarchy',
-        'A/B testing-friendly components',
-        'Fast lead capture & inquiry forms',
-      ],
-      iconName: 'Layout',
-    },
-    {
-      id: 'service-04',
-      number: 'SERVICE 04',
-      title: 'UI/UX Design',
-      shortDesc:
-        'Clean and intuitive user interfaces designed around usability, branding and customer experience.',
-      fullDesc:
-        'User-centric interface design that combines visual elegance with effortless usability. From wireframes to refined high-fidelity layouts, every screen is crafted to provide a trustworthy and memorable customer experience.',
-      deliverables: [
-        'Design systems and component libraries',
-        'Interactive prototypes & wireframes',
-        'Brand-consistent typography & iconography',
-        'Intuitive user journey mapping',
-      ],
-      iconName: 'Palette',
-    },
-    {
-      id: 'service-05',
-      number: 'SERVICE 05',
-      title: 'Hosting & Website Support',
-      shortDesc:
-        'Help with website deployment, hosting setup, updates and basic ongoing maintenance.',
-      fullDesc:
-        'Reliable deployment and ongoing technical assistance so your digital presence remains secure, fast, and constantly up-to-date without technical stress or downtime.',
-      deliverables: [
-        'Cloud hosting configuration & DNS setup',
-        'SSL certificates & security safeguards',
-        'Content updates & performance audits',
-        'Ongoing technical troubleshooting',
+        'High-availability cloud deployment & DNS setup',
+        'SSL certificates & automated security checks',
+        'Continuous uptime monitoring & performance tuning',
+        'Priority technical assistance & version updates',
       ],
       iconName: 'Server',
     },
     {
+      id: 'service-04',
+      number: 'SERVICE 04',
+      title: 'Digital Solutions & UI/UX',
+      shortDesc:
+        'High-converting landing pages, interactive web applications, and intuitive user interfaces.',
+      fullDesc:
+        'User-centric digital solutions combining aesthetic distinction with frictionless usability. From high-converting landing pages to comprehensive design systems, we craft memorable customer journeys.',
+      deliverables: [
+        'Conversion-optimized landing page architectures',
+        'Comprehensive UI/UX design systems & wireframes',
+        'Interactive customer touchpoints & calculators',
+        'Brand-consistent typography & iconography',
+      ],
+      iconName: 'Layout',
+    },
+    {
+      id: 'service-05',
+      number: 'SERVICE 05',
+      title: 'Partner Network Ecosystem',
+      shortDesc:
+        'Collaborative partnerships for agencies, consultants, and developers with revenue share & white-label delivery.',
+      fullDesc:
+        'Join the RJ GROUP Partner Network. We partner with digital agencies, marketing consultants, and entrepreneurs to co-build solutions, deliver white-label engineering, and scale together.',
+      deliverables: [
+        'White-label website & AI agent development',
+        'Attractive partner commission & revenue sharing',
+        'Dedicated technical support for client pitches',
+        'Co-marketing & ecosystem expansion opportunities',
+      ],
+      iconName: 'Palette',
+    },
+    {
       id: 'service-06',
       number: 'SERVICE 06',
-      title: 'Digital Automation',
+      title: 'Digital Automation & Workflows',
       shortDesc:
-        'Use modern tools and AI to simplify repetitive business processes and improve efficiency.',
+        'Streamlined internal business automations connecting forms, CRMs, spreadsheets, and notification pipelines.',
       fullDesc:
-        'Streamline your internal workflows by connecting disjointed software, automating routine data entry, routing inquiries directly to your team, and freeing up your focus for high-value business growth.',
+        'Eliminate manual data entry and disjointed software silos. We connect your everyday business tools into seamless automated pipelines that trigger instant alerts, sync data, and save dozens of hours each week.',
       deliverables: [
-        'Workflow automation pipelines',
-        'Form-to-CRM / Spreadsheet integrations',
-        'Automated notification systems',
-        'Repetitive task reduction protocols',
+        'End-to-end workflow automation pipelines',
+        'Form-to-CRM & Google Sheets synchronization',
+        'Real-time automated notification systems',
+        'Repetitive task elimination audits',
       ],
       iconName: 'Cpu',
     },
   ] as ServiceItem[],
   whyUs: [
     {
-      title: 'Professional Design',
+      title: 'Founder-Led Craftsmanship',
       description:
-        'Modern visual design created to make businesses look credible online.',
-      metric: 'Credibility',
+        'Direct collaboration with founder Abhay Maurya from architecture to deployment with zero intermediary noise.',
+      metric: 'Accountability',
       iconName: 'ShieldCheck',
     },
     {
-      title: 'Mobile First',
+      title: 'Modern Tech Stack',
       description:
-        'Websites should work beautifully on phones, tablets and desktops.',
-      metric: 'Responsiveness',
+        'Engineered with modern web standards, lightweight styling, and optimized architectures for sub-second speeds.',
+      metric: 'Performance',
       iconName: 'Smartphone',
     },
     {
-      title: 'AI-Powered',
+      title: 'Practical AI Integration',
       description:
-        'Use modern AI technology to automate tasks and create smarter customer experiences.',
+        'Real-world AI agents and automated workflows that save time, qualify leads, and create tangible business efficiency.',
       metric: 'Intelligence',
       iconName: 'Sparkles',
     },
     {
-      title: 'Business Focused',
+      title: 'Long-Term Partnership',
       description:
-        'Every design decision should have a purpose: better communication, stronger branding and more opportunities.',
-      metric: 'Results',
+        'We build enduring digital relationships backed by continuous maintenance, security updates, and ecosystem support.',
+      metric: 'Trust',
       iconName: 'Target',
     },
   ] as FeaturePillar[],
   process: [
     {
       stepNumber: 'Step 01',
-      title: 'Discover',
-      tagline: 'Understanding your vision',
-      description: 'Understand your business, audience and goals.',
+      title: 'Discovery & Vision',
+      tagline: 'Strategic Alignment',
+      description: 'Understanding your business goals, target audience, and digital requirements.',
       activities: [
-        'Business objectives alignment',
-        'Target audience analysis',
-        'Core requirements & feature scoping',
+        'Core business objectives analysis',
+        'Target audience & competitive review',
+        'Scope definition & technical roadmap',
       ],
     },
     {
       stepNumber: 'Step 02',
-      title: 'Plan',
-      tagline: 'Architecting the foundation',
-      description: 'Create the structure, user experience and project direction.',
+      title: 'Design & Architecture',
+      tagline: 'Precision Blueprinting',
+      description: 'Structuring intuitive user experiences and clean component systems.',
       activities: [
-        'Information architecture & sitemap',
-        'User experience wireframing',
-        'Content strategy & technical stack roadmap',
+        'Information architecture & wireframes',
+        'High-fidelity UI/UX design mockups',
+        'Component & data flow modeling',
       ],
     },
     {
       stepNumber: 'Step 03',
-      title: 'Build',
-      tagline: 'Engineering with precision',
-      description: 'Design and develop the website or digital solution.',
+      title: 'Engineering & AI Build',
+      tagline: 'Clean Code Execution',
+      description: 'Developing high-performance code, AI agent integrations, and workflows.',
       activities: [
-        'High-fidelity UI design',
-        'Modern responsive code development',
-        'AI agents & interactive workflow setup',
+        'Modern responsive web development',
+        'Custom AI agent training & setup',
+        'Form, CRM & API integrations',
       ],
     },
     {
       stepNumber: 'Step 04',
-      title: 'Launch',
-      tagline: 'Deployment & verification',
-      description: 'Deploy the final project and make it ready for customers.',
+      title: 'Testing & Deployment',
+      tagline: 'Zero-Downtime Launch',
+      description: 'Thorough QA testing, cloud configuration, and live production rollout.',
       activities: [
-        'Domain & hosting configuration',
-        'Cross-device quality assurance testing',
-        'Go-live execution & search index readiness',
+        'Cross-browser & mobile responsive QA',
+        'Speed, SEO & security validation',
+        'Domain & cloud hosting launch',
       ],
     },
     {
       stepNumber: 'Step 05',
-      title: 'Support',
-      tagline: 'Continuous reliability',
-      description: 'Provide updates and digital support when needed.',
+      title: 'Support & Partnership',
+      tagline: 'Ongoing Reliability',
+      description: 'Continuous technical monitoring, updates, and collaborative growth.',
       activities: [
-        'Performance monitoring',
-        'Feature updates & iterations',
-        'Ongoing technical advisory',
+        'Performance & uptime monitoring',
+        'Iterative feature enhancements',
+        'Partner network collaboration',
       ],
     },
   ] as ProcessStep[],
@@ -283,12 +284,12 @@ export const SITE_DATA = {
       category: 'Web Development / Fitness',
       tagline: 'Professional gym and fitness training digital presence.',
       description:
-        'A high-contrast, energizing digital platform engineered for a fitness brand. Features class timetable navigation, trainer profiles, streamlined membership inquiries, and fast mobile loading.',
+        'A high-performance, energizing digital platform engineered for a premier fitness brand. Features class timetable navigation, trainer profiles, streamlined membership inquiries, and sub-second mobile loading.',
       image: '/projects/cl-fitness.jpg',
       highlights: [
-        'Dynamic class schedule browser',
+        'Dynamic class schedule & program browser',
         'Mobile-first responsive booking flow',
-        'High-impact visual identity & typography',
+        'High-impact visual identity & clean typography',
       ],
       role: 'Design & Full-Stack Development',
       technologies: ['Modern Web Architecture', 'Responsive UI', 'Performance Optimization'],
@@ -296,15 +297,15 @@ export const SITE_DATA = {
     },
     {
       id: 'business-landing-page',
-      title: 'Business Landing Page',
+      title: 'Business SaaS Platform',
       category: 'Landing Page / SaaS',
-      tagline: 'Modern landing page concept for high-growth businesses.',
+      tagline: 'Modern landing page concept for high-growth tech enterprises.',
       description:
-        'A conversion-focused landing page template designed for clarity and authority. Features clean value proposition sections, interactive feature showcases, and structured call-to-actions.',
+        'A conversion-focused SaaS landing page designed for clarity and authority. Features clean value proposition sections, interactive feature showcases, and friction-free call-to-actions.',
       image: '/projects/business-landing.jpg',
       highlights: [
-        'Optimized visual reading flow',
-        'Interactive feature inspection blocks',
+        'Optimized visual reading flow & trust markers',
+        'Interactive feature inspection cards',
         'Integrated lead capture mechanism',
       ],
       role: 'UI/UX Design & Frontend Development',
@@ -313,16 +314,16 @@ export const SITE_DATA = {
     },
     {
       id: 'restaurant-website',
-      title: 'Restaurant Website',
+      title: 'Artisan Culinary Hub',
       category: 'Brand Experience / Hospitality',
-      tagline: 'Modern restaurant website concept with interactive menu.',
+      tagline: 'Modern culinary website concept with interactive menu.',
       description:
-        'An elegant digital dining destination built to showcase culinary identity. Features an interactive digital menu, reservation inquiry flow, location mapping, and refined typographic styling.',
+        'An elegant digital dining destination built to showcase culinary craft. Features an interactive categorized digital menu, reservation inquiry flow, location mapping, and refined typographic styling.',
       image: '/projects/restaurant-concept.jpg',
       highlights: [
         'Interactive categorized digital menu',
         'Seamless reservation inquiry interface',
-        'Rich photography presentation',
+        'Rich presentation with mobile optimization',
       ],
       role: 'Brand Experience & Web Development',
       technologies: ['Next.js Architecture', 'Interactive Menu UI', 'Mobile Optimization'],
@@ -330,16 +331,16 @@ export const SITE_DATA = {
     },
     {
       id: 'ai-client-finder',
-      title: 'AI Client Finder',
+      title: 'AI Agent & Lead Automation',
       category: 'AI Automation / Web App',
-      tagline: 'AI-powered business lead discovery & qualification project.',
+      tagline: 'AI-powered business lead discovery & automated qualification.',
       description:
-        'An intelligent automation workflow concept that assists businesses in identifying and qualifying prospective clients. Uses smart filtering and data synthesis to streamline outreach pipelines.',
+        'An intelligent automation workflow concept that assists businesses in identifying and qualifying prospective clients. Uses smart filtering and AI synthesis to streamline outreach pipelines.',
       image: '/projects/ai-client-finder.jpg',
       highlights: [
         'Automated business criteria matching',
         'Smart data summary generation',
-        'Workflow-ready lead export architecture',
+        'Workflow-ready lead routing architecture',
       ],
       role: 'AI Workflow Design & Development',
       technologies: ['AI Agents', 'Automation Workflows', 'Dashboard Interface'],
@@ -347,21 +348,23 @@ export const SITE_DATA = {
     },
   ] as PortfolioItem[],
   capabilities: [
-    { name: 'Modern Web Development', category: 'Engineering' },
-    { name: 'Responsive Design', category: 'Layout' },
-    { name: 'AI Integration', category: 'Intelligence' },
-    { name: 'Business Automation', category: 'Efficiency' },
-    { name: 'Website Deployment', category: 'DevOps' },
-    { name: 'UI/UX Design', category: 'Experience' },
-    { name: 'Digital Strategy', category: 'Consulting' },
+    { name: 'Custom Web Development', category: 'Engineering' },
+    { name: 'AI Agents & Automation', category: 'Intelligence' },
+    { name: 'UI/UX & Design Systems', category: 'Design' },
+    { name: 'Hosting & Maintenance', category: 'Cloud' },
+    { name: 'Partner Network Delivery', category: 'Ecosystem' },
+    { name: 'Conversion Optimization', category: 'Growth' },
+    { name: 'Business Workflow Automation', category: 'Operations' },
   ],
   navLinks: [
     { label: 'Home', href: '#hero' },
     { label: 'About', href: '#about' },
     { label: 'Services', href: '#services' },
-    { label: 'Why RJ GROUP', href: '#why-us' },
+    { label: 'Why Us', href: '#why-us' },
     { label: 'Process', href: '#process' },
     { label: 'Portfolio', href: '#portfolio' },
+    { label: 'Partner Network', href: '#partner-network' },
     { label: 'Contact', href: '#contact' },
   ],
 };
+

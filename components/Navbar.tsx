@@ -22,8 +22,8 @@ export function Navbar({ onOpenInbox: _onOpenInbox }: NavbarProps) {
     const handleScroll = () => {
       setIsScrolled(window.scrollY > 20);
 
-      // Simple active section detection
-      const sections = ['hero', 'about', 'services', 'why-us', 'process', 'portfolio', 'contact'];
+      // Active section detection
+      const sections = ['hero', 'about', 'services', 'why-us', 'process', 'portfolio', 'partner-network', 'contact'];
       const scrollPosition = window.scrollY + 200;
 
       for (const section of sections) {
@@ -65,16 +65,16 @@ export function Navbar({ onOpenInbox: _onOpenInbox }: NavbarProps) {
         id="main-navbar"
         className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
           isScrolled
-            ? 'bg-black/85 backdrop-blur-md border-b border-neutral-800/80 shadow-2xl'
-            : 'bg-transparent border-b border-white/5'
+            ? 'bg-white/95 backdrop-blur-md border-b border-[#E4E7EC] shadow-[0_4px_20px_-4px_rgba(16,24,40,0.06)]'
+            : 'bg-white/90 backdrop-blur-sm border-b border-[#E4E7EC]/80'
         }`}
       >
         {/* Top Announcement Bar if Enabled */}
         {announcement?.enabled && announcement.text && (
-          <div className="bg-neutral-900/95 border-b border-neutral-800 py-1.5 px-4 text-center text-xs text-neutral-300">
+          <div className="bg-[#EFF6FF] border-b border-[#DBEAFE] py-2 px-4 text-center text-xs text-[#1E40AF]">
             <div className="max-w-7xl mx-auto flex items-center justify-center gap-2 flex-wrap">
-              <span className="flex items-center gap-1.5 text-white font-medium">
-                <Sparkles className="w-3 h-3 text-neutral-300" />
+              <span className="flex items-center gap-1.5 font-medium text-[#1E3A8A]">
+                <Sparkles className="w-3.5 h-3.5 text-[#155EEF]" />
                 <span>{announcement.text}</span>
               </span>
               {announcement.linkUrl && (
@@ -86,7 +86,7 @@ export function Navbar({ onOpenInbox: _onOpenInbox }: NavbarProps) {
                       scrollTo(announcement.linkUrl);
                     }
                   }}
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-white underline underline-offset-2 hover:text-neutral-300 ml-1"
+                  className="inline-flex items-center gap-1 text-[11px] font-bold text-[#155EEF] hover:text-[#1E40AF] underline underline-offset-2 ml-1"
                 >
                   <span>{announcement.linkText || 'Learn more'}</span>
                   <ArrowUpRight className="w-3 h-3" />
@@ -108,11 +108,11 @@ export function Navbar({ onOpenInbox: _onOpenInbox }: NavbarProps) {
               }}
               className="group flex items-center focus:outline-none"
             >
-              <BrandLogo size="md" variant="full" />
+              <BrandLogo size="md" variant="full" theme="light" />
             </a>
 
             {/* Desktop Navigation Links */}
-            <nav id="desktop-nav-menu" className="hidden md:flex items-center gap-1 lg:gap-2">
+            <nav id="desktop-nav-menu" className="hidden lg:flex items-center gap-1 xl:gap-2">
               {SITE_DATA.navLinks.map((link) => {
                 const isActive = activeSection === link.href.replace('#', '');
                 return (
@@ -124,15 +124,15 @@ export function Navbar({ onOpenInbox: _onOpenInbox }: NavbarProps) {
                       e.preventDefault();
                       scrollTo(link.href);
                     }}
-                    className={`relative px-3.5 py-1.5 text-sm font-medium transition-colors duration-200 rounded-md ${
+                    className={`relative px-3 py-1.5 text-sm font-medium transition-colors duration-200 rounded-lg ${
                       isActive
-                        ? 'text-white font-semibold'
-                        : 'text-neutral-400 hover:text-white hover:bg-neutral-900/50'
+                        ? 'text-[#155EEF] font-semibold bg-[#EFF6FF]'
+                        : 'text-[#475467] hover:text-[#101828] hover:bg-[#F5F8FC]'
                     }`}
                   >
                     {link.label}
                     {isActive && (
-                      <span className="absolute bottom-0 left-3.5 right-3.5 h-[2px] bg-white rounded-full" />
+                      <span className="absolute bottom-0 left-3 right-3 h-[2px] bg-[#155EEF] rounded-full" />
                     )}
                   </a>
                 );
@@ -140,7 +140,19 @@ export function Navbar({ onOpenInbox: _onOpenInbox }: NavbarProps) {
             </nav>
 
             {/* Desktop CTA & Action */}
-            <div className="hidden md:flex items-center gap-2.5">
+            <div className="hidden sm:flex items-center gap-3">
+              <a
+                id="navbar-partner-button"
+                href="#partner-network"
+                onClick={(e) => {
+                  e.preventDefault();
+                  scrollTo('#partner-network');
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-[#155EEF] bg-[#EFF6FF] hover:bg-[#DBEAFE] border border-[#DBEAFE] rounded-full transition-all duration-200"
+              >
+                <span>Partner Network</span>
+              </a>
+
               <a
                 id="navbar-cta-button"
                 href="#contact"
@@ -148,7 +160,7 @@ export function Navbar({ onOpenInbox: _onOpenInbox }: NavbarProps) {
                   e.preventDefault();
                   scrollTo('#contact');
                 }}
-                className="group relative inline-flex items-center gap-2 px-5 py-2.5 bg-white text-black font-semibold text-sm rounded-full overflow-hidden transition-all duration-300 hover:bg-neutral-200 hover:shadow-[0_0_20px_rgba(255,255,255,0.2)] focus:outline-none focus:ring-2 focus:ring-white/40"
+                className="group inline-flex items-center gap-2 px-5 py-2 bg-[#155EEF] hover:bg-[#2563EB] text-white font-semibold text-sm rounded-full shadow-[0_1px_2px_rgba(16,24,40,0.05),0_0_0_1px_rgba(21,94,239,0.1)] hover:shadow-[0_4px_12px_rgba(21,94,239,0.25)] transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-[#155EEF]/40"
               >
                 <span>Start a Project</span>
                 <ArrowUpRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
@@ -156,7 +168,7 @@ export function Navbar({ onOpenInbox: _onOpenInbox }: NavbarProps) {
             </div>
 
             {/* Mobile Hamburger Toggle Button */}
-            <div className="flex items-center gap-2 md:hidden">
+            <div className="flex items-center gap-2 lg:hidden">
               <a
                 id="mobile-quick-cta"
                 href="#contact"
@@ -164,17 +176,17 @@ export function Navbar({ onOpenInbox: _onOpenInbox }: NavbarProps) {
                   e.preventDefault();
                   scrollTo('#contact');
                 }}
-                className="px-3 py-1.5 bg-white text-black text-xs font-semibold rounded-full"
+                className="px-3.5 py-1.5 bg-[#155EEF] text-white text-xs font-semibold rounded-full shadow-sm"
               >
-                Start a Project
+                Start Project
               </a>
               <button
                 id="mobile-menu-toggle-button"
                 onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
                 aria-label="Toggle Navigation Menu"
-                className="p-2 rounded-lg text-neutral-300 hover:text-white hover:bg-neutral-900 border border-neutral-800 focus:outline-none"
+                className="p-2 rounded-xl text-[#344054] hover:text-[#101828] hover:bg-[#F2F4F7] border border-[#E4E7EC] focus:outline-none"
               >
-                {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+                {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5 text-[#344054]" />}
               </button>
             </div>
           </div>
@@ -184,11 +196,11 @@ export function Navbar({ onOpenInbox: _onOpenInbox }: NavbarProps) {
         {mobileMenuOpen && (
           <div
             id="mobile-menu-drawer"
-            className="md:hidden bg-black/95 backdrop-blur-xl border-b border-neutral-800 px-6 py-6 transition-all duration-300 animate-in fade-in slide-in-from-top-4"
+            className="lg:hidden bg-white border-b border-[#E4E7EC] px-6 py-6 transition-all duration-300 shadow-xl"
           >
-            <div className="flex flex-col space-y-4">
-              <div className="text-xs font-mono uppercase tracking-wider text-neutral-500 pb-1 border-b border-neutral-900">
-                Menu
+            <div className="flex flex-col space-y-3">
+              <div className="text-xs font-mono uppercase tracking-wider text-[#667085] pb-2 border-b border-[#E4E7EC]">
+                Navigation Menu
               </div>
               {SITE_DATA.navLinks.map((link) => {
                 const isActive = activeSection === link.href.replace('#', '');
@@ -200,24 +212,34 @@ export function Navbar({ onOpenInbox: _onOpenInbox }: NavbarProps) {
                       e.preventDefault();
                       scrollTo(link.href);
                     }}
-                    className={`flex items-center justify-between text-base font-medium py-1.5 transition-colors ${
-                      isActive ? 'text-white font-bold pl-2 border-l-2 border-white' : 'text-neutral-400 hover:text-white'
+                    className={`flex items-center justify-between text-base font-medium py-2 px-3 rounded-lg transition-colors ${
+                      isActive ? 'text-[#155EEF] font-bold bg-[#EFF6FF]' : 'text-[#344054] hover:text-[#101828] hover:bg-[#F9FAFB]'
                     }`}
                   >
                     <span>{link.label}</span>
-                    <ArrowUpRight className="w-4 h-4 text-neutral-600" />
+                    <ArrowUpRight className="w-4 h-4 text-[#98A2B3]" />
                   </a>
                 );
               })}
 
-              <div className="pt-4 border-t border-neutral-900 flex flex-col gap-3">
+              <div className="pt-4 border-t border-[#E4E7EC] flex flex-col gap-2.5">
+                <a
+                  href="#partner-network"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    scrollTo('#partner-network');
+                  }}
+                  className="w-full text-center py-2.5 bg-[#EFF6FF] text-[#155EEF] font-semibold text-sm rounded-xl border border-[#DBEAFE]"
+                >
+                  Join Partner Network
+                </a>
                 <a
                   href="#contact"
                   onClick={(e) => {
                     e.preventDefault();
                     scrollTo('#contact');
                   }}
-                  className="w-full text-center py-3 bg-white text-black font-semibold text-sm rounded-lg hover:bg-neutral-200 transition-colors"
+                  className="w-full text-center py-3 bg-[#155EEF] hover:bg-[#2563EB] text-white font-semibold text-sm rounded-xl shadow-sm transition-colors"
                 >
                   Start a Project
                 </a>

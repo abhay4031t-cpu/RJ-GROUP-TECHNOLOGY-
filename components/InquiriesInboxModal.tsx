@@ -106,31 +106,31 @@ export function InquiriesInboxModal({ isOpen, onClose }: InquiriesInboxModalProp
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/80 backdrop-blur-md">
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/40 backdrop-blur-sm">
         <motion.div
           initial={{ opacity: 0, scale: 0.95, y: 15 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95, y: 15 }}
-          className="w-full max-w-4xl max-h-[90vh] bg-neutral-950 border border-neutral-800 rounded-2xl shadow-2xl flex flex-col overflow-hidden text-white"
+          className="w-full max-w-4xl max-h-[90vh] bg-white border border-[#E4E7EC] rounded-3xl shadow-2xl flex flex-col overflow-hidden text-[#101828]"
         >
           {/* Header */}
-          <div className="p-5 sm:p-6 border-b border-neutral-800 flex items-center justify-between bg-neutral-900/60">
+          <div className="p-5 sm:p-6 border-b border-[#E4E7EC] flex items-center justify-between bg-[#F8FAFC]">
             <div className="flex items-center gap-3">
-              <div className="p-2.5 rounded-xl bg-white text-black">
+              <div className="p-2.5 rounded-2xl bg-[#EFF6FF] text-[#155EEF] border border-[#DBEAFE]">
                 <Inbox className="w-5 h-5" />
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <h2 className="text-lg sm:text-xl font-bold text-white tracking-tight">
+                  <h2 className="text-lg sm:text-xl font-bold text-[#101828] tracking-tight">
                     Project Inquiries & Leads
                   </h2>
                   {newCount > 0 && (
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-xs font-semibold">
+                    <span className="px-2.5 py-0.5 rounded-full bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0] text-xs font-bold">
                       {newCount} New
                     </span>
                   )}
                 </div>
-                <p className="text-xs text-neutral-400">
+                <p className="text-xs text-[#667085]">
                   Submissions captured from the website contact & inquiry form.
                 </p>
               </div>
@@ -140,14 +140,14 @@ export function InquiriesInboxModal({ isOpen, onClose }: InquiriesInboxModalProp
               <button
                 onClick={handleExportCSV}
                 title="Export Leads as CSV"
-                className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-700 bg-neutral-900 text-xs font-semibold text-neutral-300 hover:text-white hover:bg-neutral-800 transition-colors"
+                className="hidden sm:flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#E4E7EC] bg-white text-xs font-bold text-[#344054] hover:text-[#101828] hover:border-[#CBD5E1] shadow-sm transition-colors cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>Export CSV</span>
               </button>
               <button
                 onClick={onClose}
-                className="p-2 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-neutral-400 hover:text-white transition-colors"
+                className="p-2 rounded-xl bg-white hover:bg-[#F2F4F7] text-[#667085] hover:text-[#101828] border border-[#E4E7EC] transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -155,16 +155,16 @@ export function InquiriesInboxModal({ isOpen, onClose }: InquiriesInboxModalProp
           </div>
 
           {/* Controls Bar: Search & Status Filters */}
-          <div className="p-4 border-b border-neutral-800 bg-neutral-950 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+          <div className="p-4 border-b border-[#E4E7EC] bg-white flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
             {/* Search Box */}
             <div className="relative flex-1">
-              <Search className="w-4 h-4 text-neutral-500 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-[#98A2B3] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 placeholder="Search leads by name, email, company, service..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-4 py-2 bg-neutral-900 border border-neutral-800 rounded-xl text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-neutral-600"
+                className="w-full pl-9 pr-4 py-2 bg-[#F5F8FC] border border-[#E4E7EC] rounded-xl text-xs text-[#101828] placeholder-[#98A2B3] focus:outline-none focus:border-[#155EEF] focus:ring-1 focus:ring-[#155EEF]"
               />
             </div>
 
@@ -174,10 +174,10 @@ export function InquiriesInboxModal({ isOpen, onClose }: InquiriesInboxModalProp
                 <button
                   key={st}
                   onClick={() => setStatusFilter(st)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize whitespace-nowrap transition-colors ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold capitalize whitespace-nowrap transition-colors cursor-pointer ${
                     statusFilter === st
-                      ? 'bg-white text-black'
-                      : 'bg-neutral-900 text-neutral-400 hover:text-white border border-neutral-800'
+                      ? 'bg-[#155EEF] text-white shadow-sm'
+                      : 'bg-[#F5F8FC] text-[#667085] hover:text-[#101828] border border-[#E4E7EC]'
                   }`}
                 >
                   {st} {st === 'all' ? `(${inquiries.length})` : `(${inquiries.filter((i) => i.status === st).length})`}
@@ -187,14 +187,14 @@ export function InquiriesInboxModal({ isOpen, onClose }: InquiriesInboxModalProp
           </div>
 
           {/* Leads List */}
-          <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
+          <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 bg-[#F8FAFC]">
             {filteredInquiries.length === 0 ? (
               <div className="py-16 text-center space-y-3">
-                <div className="w-12 h-12 rounded-full bg-neutral-900 border border-neutral-800 text-neutral-500 mx-auto flex items-center justify-center">
+                <div className="w-12 h-12 rounded-2xl bg-white border border-[#E4E7EC] text-[#98A2B3] mx-auto flex items-center justify-center shadow-sm">
                   <Inbox className="w-6 h-6" />
                 </div>
-                <h3 className="text-sm font-semibold text-white">No inquiries found</h3>
-                <p className="text-xs text-neutral-500 max-w-sm mx-auto">
+                <h3 className="text-sm font-bold text-[#101828]">No inquiries found</h3>
+                <p className="text-xs text-[#667085] max-w-sm mx-auto">
                   {searchQuery
                     ? 'No submissions match your search query.'
                     : 'When visitors submit the Project Inquiry Form, their details will automatically be saved and displayed here.'}
@@ -202,7 +202,7 @@ export function InquiriesInboxModal({ isOpen, onClose }: InquiriesInboxModalProp
                 <div className="pt-2 flex justify-center gap-2">
                   <button
                     onClick={handleAddSample}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-neutral-900 border border-neutral-800 text-xs text-neutral-300 hover:text-white"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-[#E4E7EC] text-xs font-bold text-[#344054] hover:text-[#155EEF] shadow-sm cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Add Test Inquiry</span>
@@ -213,47 +213,47 @@ export function InquiriesInboxModal({ isOpen, onClose }: InquiriesInboxModalProp
               filteredInquiries.map((lead) => (
                 <div
                   key={lead.id}
-                  className="p-5 rounded-xl bg-neutral-900/70 border border-neutral-800 hover:border-neutral-700 transition-all space-y-3"
+                  className="p-5 rounded-2xl bg-white border border-[#E4E7EC] hover:border-[#CBD5E1] shadow-sm transition-all space-y-3"
                 >
                   {/* Lead Header */}
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
-                        <span className="font-bold text-white text-base">{lead.name}</span>
+                        <span className="font-bold text-[#101828] text-base">{lead.name}</span>
                         {lead.status === 'new' && (
-                          <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-[10px] font-bold uppercase tracking-wider">
+                          <span className="px-2 py-0.5 rounded-full bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0] text-[10px] font-bold uppercase tracking-wider">
                             New Lead
                           </span>
                         )}
                         {lead.status === 'contacted' && (
-                          <span className="px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-400 border border-blue-500/30 text-[10px] font-bold uppercase tracking-wider">
+                          <span className="px-2 py-0.5 rounded-full bg-[#EFF6FF] text-[#155EEF] border border-[#DBEAFE] text-[10px] font-bold uppercase tracking-wider">
                             Contacted
                           </span>
                         )}
                         {lead.status === 'completed' && (
-                          <span className="px-2 py-0.5 rounded-full bg-neutral-800 text-neutral-400 border border-neutral-700 text-[10px] font-bold uppercase tracking-wider">
+                          <span className="px-2 py-0.5 rounded-full bg-[#F2F4F7] text-[#667085] border border-[#E4E7EC] text-[10px] font-bold uppercase tracking-wider">
                             Closed
                           </span>
                         )}
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-y-1 gap-x-4 text-xs text-neutral-400">
+                      <div className="flex flex-wrap items-center gap-y-1 gap-x-4 text-xs text-[#667085]">
                         <a
                           href={`mailto:${lead.email}?subject=Regarding%20Your%20Inquiry%20with%20RJ%20GROUP%20Technology&body=Hi%20${encodeURIComponent(lead.name)}%2C%0A%0AThank%20you%20for%20reaching%20out%20to%20RJ%20GROUP%20Technology%20regarding%20${encodeURIComponent(lead.service)}.%0A%0A`}
-                          className="flex items-center gap-1 text-neutral-300 hover:text-white transition-colors underline decoration-neutral-700"
+                          className="flex items-center gap-1 text-[#155EEF] hover:text-[#1E40AF] transition-colors font-medium underline decoration-[#DBEAFE]"
                         >
-                          <Mail className="w-3.5 h-3.5 text-neutral-500" />
+                          <Mail className="w-3.5 h-3.5 text-[#155EEF]" />
                           <span>{lead.email}</span>
                         </a>
 
                         {lead.company && (
                           <div className="flex items-center gap-1">
-                            <Building2 className="w-3.5 h-3.5 text-neutral-500" />
+                            <Building2 className="w-3.5 h-3.5 text-[#98A2B3]" />
                             <span>{lead.company}</span>
                           </div>
                         )}
 
-                        <div className="flex items-center gap-1 text-neutral-500">
+                        <div className="flex items-center gap-1 text-[#98A2B3]">
                           <Clock className="w-3.5 h-3.5" />
                           <span>{new Date(lead.timestamp).toLocaleDateString()} {new Date(lead.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                         </div>
@@ -265,7 +265,7 @@ export function InquiriesInboxModal({ isOpen, onClose }: InquiriesInboxModalProp
                       <select
                         value={lead.status}
                         onChange={(e) => updateInquiryStatus(lead.id, e.target.value as InquiryLead['status'])}
-                        className="px-2.5 py-1 rounded-lg bg-black border border-neutral-800 text-[11px] text-neutral-300 focus:outline-none focus:border-neutral-600"
+                        className="px-2.5 py-1.5 rounded-lg bg-[#F5F8FC] border border-[#E4E7EC] text-[11px] font-medium text-[#344054] focus:outline-none focus:border-[#155EEF]"
                       >
                         <option value="new">Mark: New</option>
                         <option value="contacted">Mark: Contacted</option>
@@ -275,10 +275,10 @@ export function InquiriesInboxModal({ isOpen, onClose }: InquiriesInboxModalProp
                       <button
                         onClick={() => handleCopySummary(lead)}
                         title="Copy lead details"
-                        className="p-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-neutral-400 hover:text-white transition-colors"
+                        className="p-1.5 rounded-lg bg-[#F5F8FC] border border-[#E4E7EC] text-[#667085] hover:text-[#101828] transition-colors cursor-pointer"
                       >
                         {copiedId === lead.id ? (
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                          <CheckCircle2 className="w-3.5 h-3.5 text-[#059669]" />
                         ) : (
                           <Copy className="w-3.5 h-3.5" />
                         )}
@@ -287,7 +287,7 @@ export function InquiriesInboxModal({ isOpen, onClose }: InquiriesInboxModalProp
                       <button
                         onClick={() => deleteInquiry(lead.id)}
                         title="Delete inquiry"
-                        className="p-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-neutral-500 hover:text-rose-400 hover:border-rose-900/50 transition-colors"
+                        className="p-1.5 rounded-lg bg-[#F5F8FC] border border-[#E4E7EC] text-[#98A2B3] hover:text-rose-600 hover:border-rose-200 transition-colors cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -295,22 +295,22 @@ export function InquiriesInboxModal({ isOpen, onClose }: InquiriesInboxModalProp
                   </div>
 
                   {/* Service Badge */}
-                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-neutral-950 border border-neutral-800 text-[11px] font-mono text-neutral-300">
-                    <Briefcase className="w-3 h-3 text-[#C89B3C]" />
+                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#EFF6FF] border border-[#DBEAFE] text-[11px] font-semibold text-[#155EEF]">
+                    <Briefcase className="w-3 h-3 text-[#155EEF]" />
                     <span>Requested: {lead.service}</span>
                   </div>
 
                   {/* Message Content */}
-                  <div className="p-3.5 rounded-lg bg-black/60 border border-neutral-900 text-xs text-neutral-300 leading-relaxed whitespace-pre-wrap">
+                  <div className="p-4 rounded-xl bg-[#F8FAFC] border border-[#E4E7EC] text-xs text-[#344054] leading-relaxed whitespace-pre-wrap">
                     {lead.message}
                   </div>
 
                   {/* Quick Action bar */}
                   <div className="flex items-center justify-between pt-1">
-                    <span className="text-[10px] font-mono text-neutral-600">ID: {lead.id}</span>
+                    <span className="text-[10px] font-mono text-[#98A2B3]">ID: {lead.id}</span>
                     <a
                       href={`mailto:${lead.email}?subject=Regarding%20Your%20Inquiry%20with%20RJ%20GROUP%20Technology&body=Hi%20${encodeURIComponent(lead.name)}%2C%0A%0AThank%20you%20for%20reaching%20out%20to%20RJ%20GROUP%20Technology%20regarding%20${encodeURIComponent(lead.service)}.%0A%0A`}
-                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-white hover:text-neutral-300 transition-colors"
+                      className="inline-flex items-center gap-1.5 text-xs font-bold text-[#155EEF] hover:text-[#1E40AF] transition-colors"
                     >
                       <span>Reply to {lead.name}</span>
                       <ExternalLink className="w-3.5 h-3.5" />
@@ -322,16 +322,16 @@ export function InquiriesInboxModal({ isOpen, onClose }: InquiriesInboxModalProp
           </div>
 
           {/* Footer Info */}
-          <div className="p-4 border-t border-neutral-800 bg-neutral-900/50 flex flex-wrap items-center justify-between gap-3 text-xs text-neutral-400">
+          <div className="p-4 border-t border-[#E4E7EC] bg-white flex flex-wrap items-center justify-between gap-3 text-xs text-[#667085]">
             <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+              <span className="w-2 h-2 rounded-full bg-[#155EEF] animate-pulse" />
               <span>Inquiries stored securely in browser database.</span>
             </div>
 
             <div className="flex items-center gap-3">
               <button
                 onClick={handleAddSample}
-                className="text-xs text-neutral-400 hover:text-white transition-colors"
+                className="text-xs text-[#667085] hover:text-[#155EEF] font-medium transition-colors cursor-pointer"
               >
                 + Add Test Lead
               </button>
@@ -342,7 +342,7 @@ export function InquiriesInboxModal({ isOpen, onClose }: InquiriesInboxModalProp
                       clearAllInquiries();
                     }
                   }}
-                  className="text-xs text-rose-400 hover:text-rose-300 transition-colors"
+                  className="text-xs text-rose-600 hover:text-rose-700 font-medium transition-colors cursor-pointer"
                 >
                   Clear All
                 </button>

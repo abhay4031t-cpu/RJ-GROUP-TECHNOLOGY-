@@ -17,6 +17,8 @@ import {
   getSiteConfig,
   saveSiteConfig,
   resetSiteConfig,
+  uploadFounderPhoto,
+  fetchRemoteSiteConfig,
   SiteConfig,
 } from '@/lib/siteConfig';
 import {
@@ -61,8 +63,12 @@ export default function AdminDashboardPage() {
   // Content Configuration state
   const [siteConfig, setConfigState] = useState<SiteConfig>(getSiteConfig);
   const [configSaveSuccess, setConfigSaveSuccess] = useState(false);
+  const [isSavingConfig, setIsSavingConfig] = useState(false);
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
+  const [photoUploadError, setPhotoUploadError] = useState<string | null>(null);
+  const [photoUploadSuccess, setPhotoUploadSuccess] = useState<string | null>(null);
 
-  // Authentication check and session loading
+  // Authentication check and session loading + remote config fetch
   useEffect(() => {
     if (!isAdminAuthenticated()) {
       router.replace('/admin');
@@ -73,17 +79,29 @@ export default function AdminDashboardPage() {
       setSession(currentSession);
       setIsCheckingAuth(false);
       setInquiries(getStoredInquiries());
+
+      // Fetch persistent config from server
+      fetchRemoteSiteConfig().then((cfg) => {
+        if (cfg) setConfigState(cfg);
+      });
     }, 0);
     return () => clearTimeout(timer);
   }, [router]);
 
-  // Real-time inquiries synchronization
+  // Real-time site config and inquiries synchronization
   useEffect(() => {
-    const handleUpdate = () => {
+    const handleInquiriesUpdate = () => {
       setInquiries(getStoredInquiries());
     };
-    window.addEventListener('inquiries-updated', handleUpdate);
-    return () => window.removeEventListener('inquiries-updated', handleUpdate);
+    const handleConfigUpdate = () => {
+      setConfigState(getSiteConfig());
+    };
+    window.addEventListener('inquiries-updated', handleInquiriesUpdate);
+    window.addEventListener('site-config-updated', handleConfigUpdate);
+    return () => {
+      window.removeEventListener('inquiries-updated', handleInquiriesUpdate);
+      window.removeEventListener('site-config-updated', handleConfigUpdate);
+    };
   }, []);
 
   const handleLogout = () => {
@@ -132,14 +150,22 @@ export default function AdminDashboardPage() {
     });
   };
 
-  const handleSaveConfig = (e: React.FormEvent) => {
+  const handleSaveConfig = async (e: React.FormEvent) => {
     e.preventDefault();
-    saveSiteConfig(siteConfig);
-    setConfigSaveSuccess(true);
-    setTimeout(() => setConfigSaveSuccess(false), 3000);
+    setIsSavingConfig(true);
+    try {
+      const saved = await saveSiteConfig(siteConfig);
+      setConfigState(saved);
+      setConfigSaveSuccess(true);
+      setTimeout(() => setConfigSaveSuccess(false), 3500);
+    } catch (err) {
+      console.error('Error saving config:', err);
+    } finally {
+      setIsSavingConfig(false);
+    }
   };
 
-  const handleResetConfig = () => {
+  const handleResetConfig = async () => {
     if (confirm('Reset all customized site settings back to default brand presets?')) {
       const def = resetSiteConfig();
       setConfigState(def);
@@ -148,35 +174,54 @@ export default function AdminDashboardPage() {
     }
   };
 
-  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     if (!file.type.startsWith('image/')) {
-      alert('Please select an image file (JPG, PNG, WebP).');
+      setPhotoUploadError('Please select a valid image file (JPG, PNG, WebP, GIF).');
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const base64 = event.target?.result as string;
-      setConfigState((prev) => ({
-        ...prev,
-        founder: {
-          ...prev.founder,
-          imagePath: base64,
-        },
-      }));
-    };
-    reader.readAsDataURL(file);
+    if (file.size > 10 * 1024 * 1024) {
+      setPhotoUploadError(`Image file exceeds 10MB limit (${(file.size / (1024 * 1024)).toFixed(1)}MB). Please choose a smaller image.`);
+      return;
+    }
+
+    setPhotoUploadError(null);
+    setPhotoUploadSuccess(null);
+    setIsUploadingPhoto(true);
+
+    try {
+      const res = await uploadFounderPhoto(file);
+      if (res.success && res.imagePath) {
+        setConfigState((prev) => ({
+          ...prev,
+          founder: {
+            ...prev.founder,
+            imagePath: res.imagePath!,
+          },
+        }));
+        setPhotoUploadSuccess('Profile picture uploaded and permanently saved across the website!');
+        setTimeout(() => setPhotoUploadSuccess(null), 5000);
+      } else {
+        setPhotoUploadError(res.error || 'Failed to upload and save image.');
+      }
+    } catch (err: any) {
+      setPhotoUploadError(err?.message || 'Error occurred during image upload.');
+    } finally {
+      setIsUploadingPhoto(false);
+      // Reset input value so re-selecting same file triggers onChange
+      e.target.value = '';
+    }
   };
 
   if (isCheckingAuth) {
     return (
-      <main className="min-h-screen bg-black text-white flex items-center justify-center">
+      <main className="min-h-screen bg-[#F5F8FC] text-[#101828] flex items-center justify-center">
         <div className="flex flex-col items-center gap-3">
-          <div className="w-6 h-6 border-2 border-white border-t-transparent rounded-full animate-spin" />
-          <span className="text-xs font-mono text-neutral-400">Loading Dashboard...</span>
+          <div className="w-6 h-6 border-2 border-[#155EEF] border-t-transparent rounded-full animate-spin" />
+          <span className="text-xs font-mono text-[#667085]">Loading Dashboard...</span>
         </div>
       </main>
     );
@@ -199,33 +244,33 @@ export default function AdminDashboardPage() {
   return (
     <main
       id="admin-dashboard-page"
-      className="min-h-screen bg-black text-white selection:bg-white selection:text-black pb-16"
+      className="min-h-screen bg-[#F5F8FC] text-[#101828] selection:bg-[#155EEF] selection:text-white pb-16"
     >
       {/* Top Navbar */}
-      <header className="sticky top-0 z-40 bg-neutral-950/90 backdrop-blur-md border-b border-neutral-800">
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#E4E7EC] shadow-sm">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
           
           {/* Brand & Identity */}
           <div className="flex items-center gap-3">
             <Link
               href="/"
-              className="flex items-center gap-2 text-neutral-400 hover:text-white transition-colors text-xs mr-1 group"
+              className="flex items-center gap-2 text-[#475467] hover:text-[#155EEF] transition-colors text-xs mr-1 font-bold group"
               title="Return to Public Website"
             >
               <ArrowLeft className="w-4 h-4 transition-transform group-hover:-translate-x-0.5" />
               <span className="hidden sm:inline">Public Site</span>
             </Link>
-            <div className="h-4 w-[1px] bg-neutral-800 hidden sm:block" />
+            <div className="h-4 w-[1px] bg-[#E4E7EC] hidden sm:block" />
             <BrandLogo size="sm" variant="emblem" />
             <div>
               <div className="flex items-center gap-2">
-                <span className="font-bold text-sm text-white">RJ GROUP Admin</span>
-                <span className="px-2 py-0.2 rounded-full bg-neutral-900 border border-neutral-700 text-[10px] font-mono text-neutral-400">
+                <span className="font-bold text-sm text-[#101828]">RJ GROUP Admin</span>
+                <span className="px-2.5 py-0.5 rounded-full bg-[#EFF6FF] border border-[#DBEAFE] text-[10px] font-mono text-[#155EEF] font-bold">
                   Secure Session
                 </span>
               </div>
               {session && (
-                <span className="text-[11px] text-neutral-500 block font-mono">
+                <span className="text-[11px] text-[#667085] block font-mono">
                   {session.email}
                 </span>
               )}
@@ -237,15 +282,15 @@ export default function AdminDashboardPage() {
             <Link
               href="/"
               target="_blank"
-              className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-800 bg-neutral-900 text-xs font-medium text-neutral-300 hover:text-white hover:bg-neutral-800 transition-colors"
+              className="hidden md:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#E4E7EC] bg-white text-xs font-bold text-[#344054] hover:text-[#155EEF] shadow-sm transition-colors"
             >
-              <Globe className="w-3.5 h-3.5" />
+              <Globe className="w-3.5 h-3.5 text-[#155EEF]" />
               <span>Live Website</span>
             </Link>
 
             <button
               onClick={handleLogout}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-800 bg-neutral-900 text-xs font-medium text-neutral-300 hover:text-red-400 hover:border-red-900 transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#E4E7EC] bg-white text-xs font-bold text-[#667085] hover:text-red-600 hover:border-red-200 shadow-sm transition-colors cursor-pointer"
             >
               <LogOut className="w-3.5 h-3.5" />
               <span>Sign Out</span>
@@ -258,22 +303,22 @@ export default function AdminDashboardPage() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-6">
         
         {/* Navigation Tabs */}
-        <div className="flex items-center justify-between border-b border-neutral-800 pb-3">
+        <div className="flex items-center justify-between border-b border-[#E4E7EC] pb-3">
           <div className="flex items-center gap-2">
             <button
               onClick={() => setActiveTab('leads')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
                 activeTab === 'leads'
-                  ? 'bg-white text-black shadow-md'
-                  : 'bg-neutral-950 text-neutral-400 hover:text-white border border-neutral-800'
+                  ? 'bg-[#155EEF] text-white shadow-[0_4px_12px_rgba(21,94,239,0.25)]'
+                  : 'bg-white text-[#667085] hover:text-[#101828] border border-[#E4E7EC] shadow-sm'
               }`}
             >
               <Inbox className="w-4 h-4" />
               <span>Inquiries & Leads</span>
               {inquiries.length > 0 && (
                 <span
-                  className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
-                    activeTab === 'leads' ? 'bg-black text-white' : 'bg-neutral-800 text-neutral-300'
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                    activeTab === 'leads' ? 'bg-white text-[#155EEF]' : 'bg-[#EFF6FF] text-[#155EEF]'
                   }`}
                 >
                   {inquiries.length}
@@ -283,10 +328,10 @@ export default function AdminDashboardPage() {
 
             <button
               onClick={() => setActiveTab('content')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
                 activeTab === 'content'
-                  ? 'bg-white text-black shadow-md'
-                  : 'bg-neutral-950 text-neutral-400 hover:text-white border border-neutral-800'
+                  ? 'bg-[#155EEF] text-white shadow-[0_4px_12px_rgba(21,94,239,0.25)]'
+                  : 'bg-white text-[#667085] hover:text-[#101828] border border-[#E4E7EC] shadow-sm'
               }`}
             >
               <Sliders className="w-4 h-4" />
@@ -298,7 +343,7 @@ export default function AdminDashboardPage() {
             <div className="flex items-center gap-2">
               <button
                 onClick={handleExportCSV}
-                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-800 bg-neutral-900 text-xs font-medium text-neutral-300 hover:text-white hover:bg-neutral-800 transition-colors"
+                className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#E4E7EC] bg-white text-xs font-bold text-[#344054] hover:text-[#101828] hover:border-[#CBD5E1] shadow-sm transition-colors cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>Export CSV</span>
@@ -313,45 +358,45 @@ export default function AdminDashboardPage() {
             
             {/* KPI Metrics */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
-              <div className="p-4 sm:p-5 rounded-2xl bg-neutral-950 border border-neutral-800 space-y-1">
-                <span className="text-[11px] font-mono uppercase tracking-wider text-neutral-500">Total Submissions</span>
-                <div className="text-2xl sm:text-3xl font-extrabold text-white">{inquiries.length}</div>
-                <span className="text-[11px] text-neutral-400">All recorded client leads</span>
+              <div className="p-5 rounded-2xl bg-white border border-[#E4E7EC] space-y-1 shadow-sm">
+                <span className="text-[11px] font-mono uppercase tracking-wider text-[#667085] font-semibold">Total Submissions</span>
+                <div className="text-2xl sm:text-3xl font-extrabold text-[#101828]">{inquiries.length}</div>
+                <span className="text-[11px] text-[#667085]">All recorded client leads</span>
               </div>
 
-              <div className="p-4 sm:p-5 rounded-2xl bg-neutral-950 border border-neutral-800 space-y-1">
-                <span className="text-[11px] font-mono uppercase tracking-wider text-emerald-400">New Inquiries</span>
-                <div className="text-2xl sm:text-3xl font-extrabold text-emerald-400">{newCount}</div>
-                <span className="text-[11px] text-neutral-400">Awaiting initial reply</span>
+              <div className="p-5 rounded-2xl bg-white border border-[#E4E7EC] space-y-1 shadow-sm">
+                <span className="text-[11px] font-mono uppercase tracking-wider text-[#059669] font-semibold">New Inquiries</span>
+                <div className="text-2xl sm:text-3xl font-extrabold text-[#059669]">{newCount}</div>
+                <span className="text-[11px] text-[#667085]">Awaiting initial reply</span>
               </div>
 
-              <div className="p-4 sm:p-5 rounded-2xl bg-neutral-950 border border-neutral-800 space-y-1">
-                <span className="text-[11px] font-mono uppercase tracking-wider text-blue-400">In Contact</span>
-                <div className="text-2xl sm:text-3xl font-extrabold text-blue-400">
+              <div className="p-5 rounded-2xl bg-white border border-[#E4E7EC] space-y-1 shadow-sm">
+                <span className="text-[11px] font-mono uppercase tracking-wider text-[#155EEF] font-semibold">In Contact</span>
+                <div className="text-2xl sm:text-3xl font-extrabold text-[#155EEF]">
                   {inquiries.filter((i) => i.status === 'contacted').length}
                 </div>
-                <span className="text-[11px] text-neutral-400">Active discussions</span>
+                <span className="text-[11px] text-[#667085]">Active discussions</span>
               </div>
 
-              <div className="p-4 sm:p-5 rounded-2xl bg-neutral-950 border border-neutral-800 space-y-1">
-                <span className="text-[11px] font-mono uppercase tracking-wider text-neutral-400">Closed / Converted</span>
-                <div className="text-2xl sm:text-3xl font-extrabold text-white">
+              <div className="p-5 rounded-2xl bg-white border border-[#E4E7EC] space-y-1 shadow-sm">
+                <span className="text-[11px] font-mono uppercase tracking-wider text-[#667085] font-semibold">Closed / Converted</span>
+                <div className="text-2xl sm:text-3xl font-extrabold text-[#101828]">
                   {inquiries.filter((i) => i.status === 'completed').length}
                 </div>
-                <span className="text-[11px] text-neutral-400">Completed projects</span>
+                <span className="text-[11px] text-[#667085]">Completed projects</span>
               </div>
             </div>
 
             {/* Inquiries List Card */}
-            <div className="rounded-2xl bg-neutral-950 border border-neutral-800 overflow-hidden shadow-xl">
+            <div className="rounded-3xl bg-white border border-[#E4E7EC] overflow-hidden shadow-sm">
               
               {/* Toolbar & Filters */}
-              <div className="p-4 sm:p-5 border-b border-neutral-800 bg-neutral-900/40 flex flex-col md:flex-row gap-4 items-stretch md:items-center justify-between">
+              <div className="p-4 sm:p-6 border-b border-[#E4E7EC] bg-[#F8FAFC] flex flex-col md:flex-row gap-4 items-stretch md:items-center justify-between">
                 <div>
-                  <h2 className="text-base sm:text-lg font-bold text-white">
+                  <h2 className="text-base sm:text-lg font-bold text-[#101828]">
                     Client Inquiries & Project Leads
                   </h2>
-                  <p className="text-xs text-neutral-400">
+                  <p className="text-xs text-[#667085]">
                     Direct submissions recorded from the public contact and project intake form.
                   </p>
                 </div>
@@ -359,7 +404,7 @@ export default function AdminDashboardPage() {
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     onClick={handleAddSampleLead}
-                    className="px-3 py-1.5 rounded-lg border border-neutral-800 bg-neutral-900 text-xs text-neutral-300 hover:text-white transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+                    className="px-3.5 py-2 rounded-xl border border-[#E4E7EC] bg-white text-xs font-bold text-[#344054] hover:text-[#155EEF] transition-colors inline-flex items-center gap-1.5 cursor-pointer shadow-sm"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Add Test Lead</span>
@@ -372,7 +417,7 @@ export default function AdminDashboardPage() {
                           clearAllInquiries();
                         }
                       }}
-                      className="px-3 py-1.5 rounded-lg border border-neutral-800 bg-neutral-900 text-xs text-rose-400 hover:text-rose-300 transition-colors cursor-pointer"
+                      className="px-3.5 py-2 rounded-xl border border-rose-200 bg-rose-50 text-xs font-bold text-rose-600 hover:bg-rose-100 transition-colors cursor-pointer"
                     >
                       Clear All
                     </button>
@@ -381,15 +426,15 @@ export default function AdminDashboardPage() {
               </div>
 
               {/* Search and Status Filters */}
-              <div className="p-4 border-b border-neutral-800 bg-neutral-950 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+              <div className="p-4 border-b border-[#E4E7EC] bg-white flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
                 <div className="relative flex-1">
-                  <Search className="w-4 h-4 text-neutral-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Search className="w-4 h-4 text-[#98A2B3] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
                     placeholder="Search by name, email, company, service, or message..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full pl-10 pr-4 py-2.5 bg-black border border-neutral-800 rounded-xl text-xs sm:text-sm text-white placeholder-neutral-500 focus:outline-none focus:border-white"
+                    className="w-full pl-10 pr-4 py-2.5 bg-[#F5F8FC] border border-[#E4E7EC] rounded-xl text-xs sm:text-sm text-[#101828] placeholder-[#98A2B3] focus:outline-none focus:border-[#155EEF]"
                   />
                 </div>
 
@@ -398,10 +443,10 @@ export default function AdminDashboardPage() {
                     <button
                       key={st}
                       onClick={() => setStatusFilter(st)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize whitespace-nowrap transition-colors cursor-pointer ${
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold capitalize whitespace-nowrap transition-colors cursor-pointer ${
                         statusFilter === st
-                          ? 'bg-white text-black'
-                          : 'bg-neutral-900 text-neutral-400 hover:text-white border border-neutral-800'
+                          ? 'bg-[#155EEF] text-white shadow-sm'
+                          : 'bg-[#F5F8FC] text-[#667085] hover:text-[#101828] border border-[#E4E7EC]'
                       }`}
                     >
                       {st} {st === 'all' ? `(${inquiries.length})` : `(${inquiries.filter((i) => i.status === st).length})`}
@@ -411,14 +456,14 @@ export default function AdminDashboardPage() {
               </div>
 
               {/* Inquiry Items List */}
-              <div className="p-4 sm:p-6 space-y-4">
+              <div className="p-4 sm:p-6 space-y-4 bg-[#F8FAFC]">
                 {filteredInquiries.length === 0 ? (
                   <div className="py-20 text-center space-y-3">
-                    <div className="w-12 h-12 rounded-full bg-neutral-900 border border-neutral-800 text-neutral-500 mx-auto flex items-center justify-center">
+                    <div className="w-12 h-12 rounded-2xl bg-white border border-[#E4E7EC] text-[#98A2B3] mx-auto flex items-center justify-center shadow-sm">
                       <Inbox className="w-6 h-6" />
                     </div>
-                    <h3 className="text-sm font-semibold text-white">No inquiries found</h3>
-                    <p className="text-xs text-neutral-500 max-w-sm mx-auto">
+                    <h3 className="text-sm font-bold text-[#101828]">No inquiries found</h3>
+                    <p className="text-xs text-[#667085] max-w-sm mx-auto">
                       {searchQuery
                         ? 'No submissions match your active search or filter criteria.'
                         : 'Prospective clients who submit the contact form will automatically appear here in real time.'}
@@ -428,47 +473,47 @@ export default function AdminDashboardPage() {
                   filteredInquiries.map((lead) => (
                     <div
                       key={lead.id}
-                      className="p-5 rounded-2xl bg-neutral-900/70 border border-neutral-800 hover:border-neutral-700 transition-all space-y-4"
+                      className="p-5 rounded-2xl bg-white border border-[#E4E7EC] hover:border-[#CBD5E1] shadow-sm transition-all space-y-4"
                     >
                       {/* Top metadata & status */}
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="space-y-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-bold text-white text-base sm:text-lg">{lead.name}</span>
+                            <span className="font-bold text-[#101828] text-base sm:text-lg">{lead.name}</span>
                             {lead.status === 'new' && (
-                              <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-[10px] font-bold uppercase tracking-wider">
+                              <span className="px-2.5 py-0.5 rounded-full bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0] text-[10px] font-bold uppercase tracking-wider">
                                 New Lead
                               </span>
                             )}
                             {lead.status === 'contacted' && (
-                              <span className="px-2.5 py-0.5 rounded-full bg-blue-500/20 text-blue-400 border border-blue-500/30 text-[10px] font-bold uppercase tracking-wider">
+                              <span className="px-2.5 py-0.5 rounded-full bg-[#EFF6FF] text-[#155EEF] border border-[#DBEAFE] text-[10px] font-bold uppercase tracking-wider">
                                 Contacted
                               </span>
                             )}
                             {lead.status === 'completed' && (
-                              <span className="px-2.5 py-0.5 rounded-full bg-neutral-800 text-neutral-400 border border-neutral-700 text-[10px] font-bold uppercase tracking-wider">
+                              <span className="px-2.5 py-0.5 rounded-full bg-[#F2F4F7] text-[#667085] border border-[#E4E7EC] text-[10px] font-bold uppercase tracking-wider">
                                 Closed
                               </span>
                             )}
                           </div>
 
-                          <div className="flex flex-wrap items-center gap-y-1 gap-x-4 text-xs text-neutral-400">
+                          <div className="flex flex-wrap items-center gap-y-1 gap-x-4 text-xs text-[#667085]">
                             <a
                               href={`mailto:${lead.email}?subject=Regarding%20Your%20Inquiry%20with%20RJ%20GROUP%20Technology&body=Hi%20${encodeURIComponent(lead.name)}%2C%0A%0AThank%20you%20for%20reaching%20out%20to%20RJ%20GROUP%20Technology%20regarding%20${encodeURIComponent(lead.service)}.%0A%0A`}
-                              className="flex items-center gap-1.5 text-neutral-300 hover:text-white underline decoration-neutral-700"
+                              className="flex items-center gap-1.5 text-[#155EEF] hover:text-[#1E40AF] font-medium underline decoration-[#DBEAFE]"
                             >
-                              <Mail className="w-3.5 h-3.5 text-neutral-500" />
+                              <Mail className="w-3.5 h-3.5 text-[#155EEF]" />
                               <span>{lead.email}</span>
                             </a>
 
                             {lead.company && (
                               <div className="flex items-center gap-1.5">
-                                <Building2 className="w-3.5 h-3.5 text-neutral-500" />
+                                <Building2 className="w-3.5 h-3.5 text-[#98A2B3]" />
                                 <span>{lead.company}</span>
                               </div>
                             )}
 
-                            <div className="flex items-center gap-1.5 text-neutral-500">
+                            <div className="flex items-center gap-1.5 text-[#98A2B3]">
                               <Clock className="w-3.5 h-3.5" />
                               <span>
                                 {new Date(lead.timestamp).toLocaleDateString()} at{' '}
@@ -483,7 +528,7 @@ export default function AdminDashboardPage() {
                           <select
                             value={lead.status}
                             onChange={(e) => updateInquiryStatus(lead.id, e.target.value as InquiryLead['status'])}
-                            className="px-3 py-1.5 rounded-lg bg-black border border-neutral-800 text-xs text-neutral-300 focus:outline-none focus:border-white cursor-pointer"
+                            className="px-3 py-1.5 rounded-lg bg-[#F5F8FC] border border-[#E4E7EC] text-xs font-medium text-[#344054] focus:outline-none focus:border-[#155EEF] cursor-pointer"
                           >
                             <option value="new">Status: New</option>
                             <option value="contacted">Status: Contacted</option>
@@ -493,10 +538,10 @@ export default function AdminDashboardPage() {
                           <button
                             onClick={() => handleCopySummary(lead)}
                             title="Copy full lead summary"
-                            className="p-2 rounded-lg bg-neutral-950 border border-neutral-800 text-neutral-400 hover:text-white transition-colors cursor-pointer"
+                            className="p-2 rounded-lg bg-[#F5F8FC] border border-[#E4E7EC] text-[#667085] hover:text-[#101828] transition-colors cursor-pointer"
                           >
                             {copiedId === lead.id ? (
-                              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                              <CheckCircle2 className="w-4 h-4 text-[#059669]" />
                             ) : (
                               <Copy className="w-4 h-4" />
                             )}
@@ -505,7 +550,7 @@ export default function AdminDashboardPage() {
                           <button
                             onClick={() => deleteInquiry(lead.id)}
                             title="Delete inquiry"
-                            className="p-2 rounded-lg bg-neutral-950 border border-neutral-800 text-neutral-500 hover:text-rose-400 hover:border-rose-900 transition-colors cursor-pointer"
+                            className="p-2 rounded-lg bg-[#F5F8FC] border border-[#E4E7EC] text-[#98A2B3] hover:text-rose-600 hover:border-rose-200 transition-colors cursor-pointer"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -513,22 +558,22 @@ export default function AdminDashboardPage() {
                       </div>
 
                       {/* Service Request Tag */}
-                      <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-black border border-neutral-800 text-xs font-mono text-neutral-300">
-                        <Briefcase className="w-3 h-3 text-white" />
+                      <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#EFF6FF] border border-[#DBEAFE] text-xs font-mono font-semibold text-[#155EEF]">
+                        <Briefcase className="w-3 h-3 text-[#155EEF]" />
                         <span>Requested Service: {lead.service}</span>
                       </div>
 
                       {/* Message Detail Box */}
-                      <div className="p-4 rounded-xl bg-black/80 border border-neutral-900 text-xs sm:text-sm text-neutral-300 leading-relaxed whitespace-pre-wrap font-sans">
+                      <div className="p-4 rounded-xl bg-[#F8FAFC] border border-[#E4E7EC] text-xs sm:text-sm text-[#344054] leading-relaxed whitespace-pre-wrap font-sans">
                         {lead.message}
                       </div>
 
                       {/* Bottom Action Footer */}
                       <div className="flex items-center justify-between pt-1 text-xs">
-                        <span className="text-[11px] font-mono text-neutral-600">ID: {lead.id}</span>
+                        <span className="text-[11px] font-mono text-[#98A2B3]">ID: {lead.id}</span>
                         <a
                           href={`mailto:${lead.email}?subject=Regarding%20Your%20Inquiry%20with%20RJ%20GROUP%20Technology&body=Hi%20${encodeURIComponent(lead.name)}%2C%0A%0AThank%20you%20for%20reaching%20out%20to%20RJ%20GROUP%20Technology%20regarding%20${encodeURIComponent(lead.service)}.%0A%0A`}
-                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white text-black font-semibold hover:bg-neutral-200 transition-colors text-xs shadow-sm"
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#155EEF] text-white font-bold hover:bg-[#2563EB] transition-colors text-xs shadow-sm"
                         >
                           <span>Direct Reply via Email</span>
                           <ExternalLink className="w-3.5 h-3.5" />
@@ -547,10 +592,10 @@ export default function AdminDashboardPage() {
           <form onSubmit={handleSaveConfig} className="space-y-6 animate-in fade-in duration-200">
             
             {/* Top Action Bar for Settings */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl bg-neutral-950 border border-neutral-800">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-3xl bg-white border border-[#E4E7EC] shadow-sm">
               <div>
-                <h2 className="text-base font-bold text-white">Live Website Customization</h2>
-                <p className="text-xs text-neutral-400">
+                <h2 className="text-base font-bold text-[#101828]">Live Website Customization</h2>
+                <p className="text-xs text-[#667085]">
                   Update founder profile, copy, announcements, and direct contact details.
                 </p>
               </div>
@@ -558,14 +603,14 @@ export default function AdminDashboardPage() {
                 <button
                   type="button"
                   onClick={handleResetConfig}
-                  className="px-3 py-2 rounded-xl border border-neutral-800 bg-neutral-900 text-xs text-neutral-400 hover:text-white transition-colors cursor-pointer"
+                  className="px-4 py-2.5 rounded-xl border border-[#E4E7EC] bg-[#F5F8FC] text-xs font-bold text-[#667085] hover:text-[#101828] transition-colors cursor-pointer"
                 >
-                  <RefreshCw className="w-3.5 h-3.5 inline mr-1" />
+                  <RefreshCw className="w-3.5 h-3.5 inline mr-1 text-[#155EEF]" />
                   Reset Defaults
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl bg-white text-black font-bold text-xs hover:bg-neutral-200 transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
+                  className="px-5 py-2.5 rounded-xl bg-[#155EEF] hover:bg-[#2563EB] text-white font-bold text-xs transition-colors flex items-center gap-1.5 cursor-pointer shadow-[0_4px_12px_rgba(21,94,239,0.25)]"
                 >
                   <Save className="w-3.5 h-3.5" />
                   <span>Save All Changes</span>
@@ -574,41 +619,78 @@ export default function AdminDashboardPage() {
             </div>
 
             {configSaveSuccess && (
-              <div className="p-4 rounded-xl bg-emerald-950/40 border border-emerald-800/60 text-emerald-300 text-xs flex items-center gap-2 animate-in fade-in duration-200">
-                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+              <div className="p-4 rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] text-[#065F46] text-xs font-medium flex items-center gap-2 animate-in fade-in duration-200">
+                <CheckCircle2 className="w-4 h-4 text-[#059669] shrink-0" />
                 <span>Site configurations successfully updated and synced across all pages!</span>
               </div>
             )}
 
             {/* Founder Profile Settings */}
-            <div className="rounded-2xl bg-neutral-950 border border-neutral-800 p-6 space-y-6">
-              <div className="flex items-center gap-2.5 pb-4 border-b border-neutral-900">
-                <User className="w-5 h-5 text-white" />
-                <h3 className="text-base font-bold text-white">Founder Profile & Photo</h3>
+            <div className="rounded-3xl bg-white border border-[#E4E7EC] p-6 sm:p-8 space-y-6 shadow-sm">
+              <div className="flex items-center justify-between pb-4 border-b border-[#F2F4F7] flex-wrap gap-2">
+                <div className="flex items-center gap-2.5">
+                  <User className="w-5 h-5 text-[#155EEF]" />
+                  <h3 className="text-base font-bold text-[#101828]">Founder Profile & Persistent Portrait</h3>
+                </div>
+                <span className="text-[11px] font-mono text-[#065F46] bg-[#ECFDF5] border border-[#A7F3D0] px-3 py-1 rounded-full font-bold flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#059669] animate-pulse" />
+                  Live Cloud & Server Persistence
+                </span>
               </div>
+
+              {photoUploadSuccess && (
+                <div className="p-3.5 rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] text-[#065F46] text-xs font-medium flex items-center gap-2.5 animate-in fade-in duration-200">
+                  <CheckCircle2 className="w-4 h-4 text-[#059669] shrink-0" />
+                  <span>{photoUploadSuccess}</span>
+                </div>
+              )}
+
+              {photoUploadError && (
+                <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium flex items-center gap-2.5 animate-in fade-in duration-200">
+                  <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0" />
+                  <span>{photoUploadError}</span>
+                </div>
+              )}
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 {/* Photo Preview & Upload */}
                 <div className="space-y-3">
-                  <label className="text-xs font-mono uppercase text-neutral-400 block">
+                  <label className="text-xs font-mono uppercase text-[#344054] block font-bold">
                     Founder Portrait Photo
                   </label>
-                  <div className="relative w-full aspect-square max-w-[200px] mx-auto md:mx-0 rounded-2xl overflow-hidden bg-neutral-900 border border-neutral-800">
+                  <div className="relative w-full aspect-[4/5] max-w-[220px] mx-auto md:mx-0 rounded-2xl overflow-hidden bg-[#F5F8FC] border border-[#E4E7EC] shadow-sm group">
                     <img
+                      key={siteConfig.founder.imagePath}
                       src={siteConfig.founder.imagePath || '/abhay-maurya.jpg'}
                       alt={siteConfig.founder.name}
-                      className={`w-full h-full object-cover ${siteConfig.founder.monochromeEffect ? 'grayscale contrast-125' : ''}`}
+                      className={`w-full h-full object-cover object-center ${
+                        siteConfig.founder.monochromeEffect ? 'grayscale contrast-125' : ''
+                      }`}
                     />
+                    {isUploadingPhoto && (
+                      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm flex flex-col items-center justify-center p-4 text-center">
+                        <div className="w-6 h-6 border-2 border-white border-t-transparent rounded-full animate-spin mb-2" />
+                        <span className="text-xs font-mono text-white font-medium">Uploading & Saving...</span>
+                      </div>
+                    )}
                   </div>
-                  <div className="space-y-2">
-                    <label className="text-[11px] text-neutral-400 block">Upload New Photo File:</label>
+                  
+                  <div className="space-y-1.5">
+                    <label className="text-[11px] text-[#475467] block font-bold">
+                      Upload New Portrait Image:
+                    </label>
                     <input
                       type="file"
-                      accept="image/*"
+                      accept="image/jpeg,image/png,image/webp,image/gif"
+                      disabled={isUploadingPhoto}
                       onChange={handlePhotoUpload}
-                      className="block w-full text-xs text-neutral-400 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-neutral-900 file:text-white hover:file:bg-neutral-800 cursor-pointer"
+                      className="block w-full text-xs text-[#667085] file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border file:border-[#E4E7EC] file:text-xs file:font-bold file:bg-[#EFF6FF] file:text-[#155EEF] hover:file:bg-[#DBEAFE] disabled:opacity-50 cursor-pointer transition-colors"
                     />
+                    <p className="text-[10px] text-[#98A2B3] font-mono">
+                      JPG, PNG, WebP up to 10MB. Automatically persists to the website.
+                    </p>
                   </div>
+
                   <div className="flex items-center gap-2 pt-1">
                     <input
                       type="checkbox"
@@ -620,9 +702,9 @@ export default function AdminDashboardPage() {
                           founder: { ...prev.founder, monochromeEffect: e.target.checked },
                         }))
                       }
-                      className="rounded border-neutral-800 bg-black text-white focus:ring-0 cursor-pointer"
+                      className="rounded border-[#CBD5E1] text-[#155EEF] focus:ring-0 cursor-pointer"
                     />
-                    <label htmlFor="monochrome-check" className="text-xs text-neutral-300 cursor-pointer">
+                    <label htmlFor="monochrome-check" className="text-xs text-[#344054] font-medium cursor-pointer">
                       Apply Editorial Monochrome B&W Filter
                     </label>
                   </div>
@@ -632,7 +714,7 @@ export default function AdminDashboardPage() {
                 <div className="md:col-span-2 space-y-4">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-1">
-                      <label className="text-xs font-mono uppercase text-neutral-400 block">Founder Name</label>
+                      <label className="text-xs font-mono uppercase text-[#344054] block font-bold">Founder Name</label>
                       <input
                         type="text"
                         value={siteConfig.founder.name}
@@ -642,12 +724,12 @@ export default function AdminDashboardPage() {
                             founder: { ...prev.founder, name: e.target.value },
                           }))
                         }
-                        className="w-full px-3.5 py-2.5 bg-black border border-neutral-800 rounded-xl text-xs sm:text-sm text-white focus:outline-none focus:border-white"
+                        className="w-full px-3.5 py-2.5 bg-[#F5F8FC] border border-[#E4E7EC] rounded-xl text-xs sm:text-sm text-[#101828] focus:outline-none focus:border-[#155EEF]"
                       />
                     </div>
 
                     <div className="space-y-1">
-                      <label className="text-xs font-mono uppercase text-neutral-400 block">Founder Title</label>
+                      <label className="text-xs font-mono uppercase text-[#344054] block font-bold">Founder Title</label>
                       <input
                         type="text"
                         value={siteConfig.founder.title}
@@ -657,13 +739,13 @@ export default function AdminDashboardPage() {
                             founder: { ...prev.founder, title: e.target.value },
                           }))
                         }
-                        className="w-full px-3.5 py-2.5 bg-black border border-neutral-800 rounded-xl text-xs sm:text-sm text-white focus:outline-none focus:border-white"
+                        className="w-full px-3.5 py-2.5 bg-[#F5F8FC] border border-[#E4E7EC] rounded-xl text-xs sm:text-sm text-[#101828] focus:outline-none focus:border-[#155EEF]"
                       />
                     </div>
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-xs font-mono uppercase text-neutral-400 block">Availability Status</label>
+                    <label className="text-xs font-mono uppercase text-[#344054] block font-bold">Availability Status</label>
                     <input
                       type="text"
                       value={siteConfig.founder.status}
@@ -673,12 +755,12 @@ export default function AdminDashboardPage() {
                           founder: { ...prev.founder, status: e.target.value },
                         }))
                       }
-                      className="w-full px-3.5 py-2.5 bg-black border border-neutral-800 rounded-xl text-xs sm:text-sm text-white focus:outline-none focus:border-white"
+                      className="w-full px-3.5 py-2.5 bg-[#F5F8FC] border border-[#E4E7EC] rounded-xl text-xs sm:text-sm text-[#101828] focus:outline-none focus:border-[#155EEF]"
                     />
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-xs font-mono uppercase text-neutral-400 block">Bio Introduction</label>
+                    <label className="text-xs font-mono uppercase text-[#344054] block font-bold">Bio Introduction</label>
                     <textarea
                       rows={2}
                       value={siteConfig.founder.bioIntro}
@@ -688,12 +770,12 @@ export default function AdminDashboardPage() {
                           founder: { ...prev.founder, bioIntro: e.target.value },
                         }))
                       }
-                      className="w-full px-3.5 py-2.5 bg-black border border-neutral-800 rounded-xl text-xs sm:text-sm text-white focus:outline-none focus:border-white"
+                      className="w-full px-3.5 py-2.5 bg-[#F5F8FC] border border-[#E4E7EC] rounded-xl text-xs sm:text-sm text-[#101828] focus:outline-none focus:border-[#155EEF]"
                     />
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-xs font-mono uppercase text-neutral-400 block">Founder Statement Quote</label>
+                    <label className="text-xs font-mono uppercase text-[#344054] block font-bold">Founder Statement Quote</label>
                     <textarea
                       rows={2}
                       value={siteConfig.founder.statement}
@@ -703,7 +785,7 @@ export default function AdminDashboardPage() {
                           founder: { ...prev.founder, statement: e.target.value },
                         }))
                       }
-                      className="w-full px-3.5 py-2.5 bg-black border border-neutral-800 rounded-xl text-xs sm:text-sm text-white focus:outline-none focus:border-white"
+                      className="w-full px-3.5 py-2.5 bg-[#F5F8FC] border border-[#E4E7EC] rounded-xl text-xs sm:text-sm text-[#101828] focus:outline-none focus:border-[#155EEF]"
                     />
                   </div>
                 </div>
@@ -711,10 +793,10 @@ export default function AdminDashboardPage() {
             </div>
 
             {/* Announcement Banner & Company Information */}
-            <div className="rounded-2xl bg-neutral-950 border border-neutral-800 p-6 space-y-5">
-              <div className="flex items-center gap-2.5 pb-4 border-b border-neutral-900">
-                <Sparkles className="w-5 h-5 text-white" />
-                <h3 className="text-base font-bold text-white">Announcement Banner & Company Slogan</h3>
+            <div className="rounded-3xl bg-white border border-[#E4E7EC] p-6 sm:p-8 space-y-5 shadow-sm">
+              <div className="flex items-center gap-2.5 pb-4 border-b border-[#F2F4F7]">
+                <Sparkles className="w-5 h-5 text-[#155EEF]" />
+                <h3 className="text-base font-bold text-[#101828]">Announcement Banner & Company Slogan</h3>
               </div>
 
               <div className="flex items-center gap-2">
@@ -734,16 +816,16 @@ export default function AdminDashboardPage() {
                       },
                     }))
                   }
-                  className="rounded border-neutral-800 bg-black text-white focus:ring-0 cursor-pointer"
+                  className="rounded border-[#CBD5E1] text-[#155EEF] focus:ring-0 cursor-pointer"
                 />
-                <label htmlFor="announcement-enabled" className="text-xs font-semibold text-white cursor-pointer">
+                <label htmlFor="announcement-enabled" className="text-xs font-bold text-[#101828] cursor-pointer">
                   Display Top Announcement Banner on Website
                 </label>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="sm:col-span-2 space-y-1">
-                  <label className="text-xs font-mono uppercase text-neutral-400 block">Banner Text</label>
+                  <label className="text-xs font-mono uppercase text-[#344054] block font-bold">Banner Text</label>
                   <input
                     type="text"
                     value={siteConfig.company.announcement?.text || ''}
@@ -759,12 +841,12 @@ export default function AdminDashboardPage() {
                         },
                       }))
                     }
-                    className="w-full px-3.5 py-2.5 bg-black border border-neutral-800 rounded-xl text-xs sm:text-sm text-white focus:outline-none focus:border-white"
+                    className="w-full px-3.5 py-2.5 bg-[#F5F8FC] border border-[#E4E7EC] rounded-xl text-xs sm:text-sm text-[#101828] focus:outline-none focus:border-[#155EEF]"
                   />
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs font-mono uppercase text-neutral-400 block">Banner Button Label</label>
+                  <label className="text-xs font-mono uppercase text-[#344054] block font-bold">Banner Button Label</label>
                   <input
                     type="text"
                     value={siteConfig.company.announcement?.linkText || ''}
@@ -780,22 +862,22 @@ export default function AdminDashboardPage() {
                         },
                       }))
                     }
-                    className="w-full px-3.5 py-2.5 bg-black border border-neutral-800 rounded-xl text-xs sm:text-sm text-white focus:outline-none focus:border-white"
+                    className="w-full px-3.5 py-2.5 bg-[#F5F8FC] border border-[#E4E7EC] rounded-xl text-xs sm:text-sm text-[#101828] focus:outline-none focus:border-[#155EEF]"
                   />
                 </div>
               </div>
             </div>
 
             {/* Direct Contact Channels */}
-            <div className="rounded-2xl bg-neutral-950 border border-neutral-800 p-6 space-y-4">
-              <div className="flex items-center gap-2.5 pb-4 border-b border-neutral-900">
-                <Phone className="w-5 h-5 text-white" />
-                <h3 className="text-base font-bold text-white">Public Contact Details</h3>
+            <div className="rounded-3xl bg-white border border-[#E4E7EC] p-6 sm:p-8 space-y-4 shadow-sm">
+              <div className="flex items-center gap-2.5 pb-4 border-b border-[#F2F4F7]">
+                <Phone className="w-5 h-5 text-[#155EEF]" />
+                <h3 className="text-base font-bold text-[#101828]">Public Contact Details</h3>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="space-y-1">
-                  <label className="text-xs font-mono uppercase text-neutral-400 block">Official Contact Email</label>
+                  <label className="text-xs font-mono uppercase text-[#344054] block font-bold">Official Contact Email</label>
                   <input
                     type="email"
                     value={siteConfig.contact.email}
@@ -809,12 +891,12 @@ export default function AdminDashboardPage() {
                         },
                       }))
                     }
-                    className="w-full px-3.5 py-2.5 bg-black border border-neutral-800 rounded-xl text-xs sm:text-sm text-white focus:outline-none focus:border-white"
+                    className="w-full px-3.5 py-2.5 bg-[#F5F8FC] border border-[#E4E7EC] rounded-xl text-xs sm:text-sm text-[#101828] focus:outline-none focus:border-[#155EEF]"
                   />
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs font-mono uppercase text-neutral-400 block">WhatsApp Direct Link</label>
+                  <label className="text-xs font-mono uppercase text-[#344054] block font-bold">WhatsApp Direct Link</label>
                   <input
                     type="text"
                     value={siteConfig.contact.whatsapp}
@@ -824,12 +906,12 @@ export default function AdminDashboardPage() {
                         contact: { ...prev.contact, whatsapp: e.target.value },
                       }))
                     }
-                    className="w-full px-3.5 py-2.5 bg-black border border-neutral-800 rounded-xl text-xs sm:text-sm text-white focus:outline-none focus:border-white"
+                    className="w-full px-3.5 py-2.5 bg-[#F5F8FC] border border-[#E4E7EC] rounded-xl text-xs sm:text-sm text-[#101828] focus:outline-none focus:border-[#155EEF]"
                   />
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs font-mono uppercase text-neutral-400 block">LinkedIn Profile URL</label>
+                  <label className="text-xs font-mono uppercase text-[#344054] block font-bold">LinkedIn Profile URL</label>
                   <input
                     type="text"
                     value={siteConfig.contact.linkedin}
@@ -839,7 +921,7 @@ export default function AdminDashboardPage() {
                         contact: { ...prev.contact, linkedin: e.target.value },
                       }))
                     }
-                    className="w-full px-3.5 py-2.5 bg-black border border-neutral-800 rounded-xl text-xs sm:text-sm text-white focus:outline-none focus:border-white"
+                    className="w-full px-3.5 py-2.5 bg-[#F5F8FC] border border-[#E4E7EC] rounded-xl text-xs sm:text-sm text-[#101828] focus:outline-none focus:border-[#155EEF]"
                   />
                 </div>
               </div>
@@ -849,7 +931,7 @@ export default function AdminDashboardPage() {
             <div className="flex justify-end pt-2">
               <button
                 type="submit"
-                className="px-6 py-3 rounded-xl bg-white text-black font-bold text-sm hover:bg-neutral-200 transition-colors flex items-center gap-2 cursor-pointer shadow-md"
+                className="px-6 py-3 rounded-xl bg-[#155EEF] hover:bg-[#2563EB] text-white font-bold text-sm transition-colors flex items-center gap-2 cursor-pointer shadow-[0_4px_14px_rgba(21,94,239,0.25)]"
               >
                 <Save className="w-4 h-4" />
                 <span>Save All Site Configurations</span>
