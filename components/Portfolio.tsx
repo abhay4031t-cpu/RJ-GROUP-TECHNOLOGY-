@@ -1,18 +1,21 @@
 'use client';
 
 import React, { useState } from 'react';
-import Image from 'next/image';
 import { motion, AnimatePresence } from 'motion/react';
 import { SITE_DATA, PortfolioItem } from '@/data/content';
+import { useSiteConfig } from '@/lib/useSiteConfig';
 import { ArrowUpRight, CheckCircle2, Sparkles, X, Layers, ExternalLink } from 'lucide-react';
+import { ProjectImage } from '@/components/ProjectImage';
 
 export function Portfolio() {
+  const config = useSiteConfig();
   const [selectedProject, setSelectedProject] = useState<PortfolioItem | null>(null);
   const [activeFilter, setActiveFilter] = useState<string>('All');
 
+  const portfolioList = config?.portfolio && config.portfolio.length > 0 ? config.portfolio : SITE_DATA.portfolio;
   const categories = ['All', 'Web', 'Landing', 'AI & Automation'];
 
-  const filteredProjects = SITE_DATA.portfolio.filter((item) => {
+  const filteredProjects = portfolioList.filter((item) => {
     if (activeFilter === 'All') return true;
     if (activeFilter === 'Web') return item.category.toLowerCase().includes('web') || item.category.toLowerCase().includes('brand');
     if (activeFilter === 'Landing') return item.category.toLowerCase().includes('landing');
@@ -75,11 +78,10 @@ export function Portfolio() {
                 className="relative aspect-[16/10] w-full bg-[#F5F8FC] overflow-hidden cursor-pointer border-b border-[#E4E7EC]"
                 onClick={() => setSelectedProject(project)}
               >
-                <Image
+                <ProjectImage
                   src={project.image}
-                  alt={project.title}
-                  fill
-                  className="object-cover object-top group-hover:scale-105 transition-transform duration-500"
+                  alt={`${project.title} - ${project.category}`}
+                  className="group-hover:scale-105 transition-transform duration-500"
                 />
 
                 {/* Concept Tag */}
@@ -92,7 +94,7 @@ export function Portfolio() {
                 )}
 
                 {/* Overlay Hover Prompt */}
-                <div className="absolute inset-0 bg-[#101828]/25 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center">
+                <div className="absolute inset-0 bg-[#101828]/25 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center z-10">
                   <span className="px-4 py-2 bg-white text-[#101828] text-xs font-bold rounded-full shadow-lg flex items-center gap-1.5 transform translate-y-2 group-hover:translate-y-0 transition-transform duration-300">
                     <span>Inspect Project</span>
                     <ArrowUpRight className="w-3.5 h-3.5 text-[#155EEF]" />
@@ -165,15 +167,14 @@ export function Portfolio() {
                 </button>
 
                 {/* Modal Header Preview Frame */}
-                <div className="relative aspect-[16/9] w-full bg-[#F5F8FC] border-b border-[#E4E7EC] shrink-0">
-                  <Image
+                <div className="relative aspect-[16/9] w-full bg-[#F5F8FC] border-b border-[#E4E7EC] shrink-0 overflow-hidden">
+                  <ProjectImage
                     src={selectedProject.image}
-                    alt={selectedProject.title}
-                    fill
-                    className="object-cover object-top"
+                    alt={`${selectedProject.title} - ${selectedProject.category}`}
+                    priority
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-white via-transparent to-black/20" />
-                  <div className="absolute bottom-4 left-6 right-6">
+                  <div className="absolute inset-0 bg-gradient-to-t from-white via-white/40 to-transparent pointer-events-none" />
+                  <div className="absolute bottom-4 left-6 right-6 pointer-events-none">
                     <span className="text-xs font-mono uppercase tracking-widest text-[#155EEF] font-bold block mb-1">
                       {selectedProject.category}
                     </span>
