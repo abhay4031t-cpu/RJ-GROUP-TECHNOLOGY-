@@ -693,7 +693,7 @@ export default function AdminDashboardPage() {
                       className="block w-full text-xs text-[#667085] file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border file:border-[#E4E7EC] file:text-xs file:font-bold file:bg-[#EFF6FF] file:text-[#155EEF] hover:file:bg-[#DBEAFE] disabled:opacity-50 cursor-pointer transition-colors"
                     />
                     <p className="text-[10px] text-[#98A2B3] font-mono">
-                      JPG, PNG, WebP up to 10MB. Automatically persists to the website.
+                      JPG, PNG, WebP up to 10MB. Uploads directly to Supabase Storage (founder-portraits) for permanent cloud hosting.
                     </p>
                   </div>
 

@@ -1,43 +1,46 @@
 import { NextRequest, NextResponse } from 'next/server';
 import fs from 'fs/promises';
 import path from 'path';
-import { SITE_DATA } from '@/data/content';
 import { DEFAULT_SITE_CONFIG, SiteConfig } from '@/lib/siteConfig';
 
 const CONFIG_FILE_PATH = path.join(process.cwd(), 'data', 'site-config.json');
 
-// Helper to ensure config file exists and read it
+// In-memory runtime cache for serverless environments
+let inMemoryConfig: SiteConfig = { ...DEFAULT_SITE_CONFIG };
+
 async function readPersistentConfig(): Promise<SiteConfig> {
   try {
     const fileExists = await fs.stat(CONFIG_FILE_PATH).catch(() => null);
     if (!fileExists) {
-      // Ensure data directory exists
-      await fs.mkdir(path.dirname(CONFIG_FILE_PATH), { recursive: true });
-      await fs.writeFile(CONFIG_FILE_PATH, JSON.stringify(DEFAULT_SITE_CONFIG, null, 2), 'utf-8');
-      return DEFAULT_SITE_CONFIG;
+      return inMemoryConfig;
     }
     const raw = await fs.readFile(CONFIG_FILE_PATH, 'utf-8');
     const parsed = JSON.parse(raw);
-    return {
+    const merged: SiteConfig = {
       ...DEFAULT_SITE_CONFIG,
+      ...inMemoryConfig,
       ...parsed,
       founder: {
         ...DEFAULT_SITE_CONFIG.founder,
+        ...(inMemoryConfig.founder || {}),
         ...(parsed.founder || {}),
-        stats: parsed.founder?.stats || DEFAULT_SITE_CONFIG.founder.stats,
+        stats: parsed.founder?.stats || inMemoryConfig.founder?.stats || DEFAULT_SITE_CONFIG.founder.stats,
       },
       company: {
         ...DEFAULT_SITE_CONFIG.company,
+        ...(inMemoryConfig.company || {}),
         ...(parsed.company || {}),
       },
       contact: {
         ...DEFAULT_SITE_CONFIG.contact,
+        ...(inMemoryConfig.contact || {}),
         ...(parsed.contact || {}),
       },
     };
+    inMemoryConfig = merged;
+    return merged;
   } catch (error) {
-    console.error('Failed to read persistent site-config.json:', error);
-    return DEFAULT_SITE_CONFIG;
+    return inMemoryConfig;
   }
 }
 
@@ -74,8 +77,14 @@ export async function POST(req: NextRequest) {
       portfolio: body.portfolio || current.portfolio,
     };
 
-    await fs.mkdir(path.dirname(CONFIG_FILE_PATH), { recursive: true });
-    await fs.writeFile(CONFIG_FILE_PATH, JSON.stringify(updatedConfig, null, 2), 'utf-8');
+    inMemoryConfig = updatedConfig;
+
+    try {
+      await fs.mkdir(path.dirname(CONFIG_FILE_PATH), { recursive: true });
+      await fs.writeFile(CONFIG_FILE_PATH, JSON.stringify(updatedConfig, null, 2), 'utf-8');
+    } catch (fsErr) {
+      console.warn('Serverless fs write skipped for site-config:', fsErr);
+    }
 
     return NextResponse.json({
       success: true,
@@ -83,7 +92,7 @@ export async function POST(req: NextRequest) {
       config: updatedConfig,
     });
   } catch (error: any) {
-    console.error('Failed to write persistent site-config.json:', error);
+    console.error('Failed to write site-config:', error);
     return NextResponse.json(
       { success: false, error: error?.message || 'Failed to save configuration' },
       { status: 500 }
