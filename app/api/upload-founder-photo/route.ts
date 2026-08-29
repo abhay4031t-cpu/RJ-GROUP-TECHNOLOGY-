@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { DEFAULT_SITE_CONFIG, SiteConfig } from '@/lib/siteConfig';
-import { uploadPortraitToSupabaseStorage, getSupabaseCredentials } from '@/lib/supabase';
+import {
+  uploadPortraitToSupabaseStorage,
+  getSupabaseCredentials,
+  deletePortraitFromSupabaseStorage,
+} from '@/lib/supabase';
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 const ALLOWED_MIME_TYPES = [
@@ -32,10 +35,12 @@ export async function POST(req: NextRequest) {
     let buffer: Buffer | null = null;
     let mimeType = 'image/jpeg';
     let extension = 'jpg';
+    let previousPhotoUrl: string | null = null;
 
     if (contentType.includes('multipart/form-data')) {
       const formData = await req.formData();
       const file = formData.get('file') as File | null;
+      previousPhotoUrl = (formData.get('previousPhotoUrl') as string) || null;
 
       if (!file) {
         return NextResponse.json(
@@ -68,7 +73,9 @@ export async function POST(req: NextRequest) {
       const bytes = await file.arrayBuffer();
       buffer = Buffer.from(bytes);
 
-      if (mimeType.includes('png')) extension = 'png';
+      if (file.name && file.name.includes('.')) {
+        extension = file.name.split('.').pop() || 'jpg';
+      } else if (mimeType.includes('png')) extension = 'png';
       else if (mimeType.includes('webp')) extension = 'webp';
       else if (mimeType.includes('gif')) extension = 'gif';
       else if (mimeType.includes('avif')) extension = 'avif';
@@ -77,6 +84,8 @@ export async function POST(req: NextRequest) {
       // JSON body with base64 data
       const json = await req.json();
       const base64Data = json.image || json.base64;
+      previousPhotoUrl = json.previousPhotoUrl || json.oldImagePath || null;
+
       if (!base64Data || typeof base64Data !== 'string') {
         return NextResponse.json(
           { success: false, error: 'Invalid image data received' },
@@ -129,7 +138,12 @@ export async function POST(req: NextRequest) {
 
     if (hasSupabase) {
       // Primary Production Flow: Upload to Supabase Storage 'founder-portraits' bucket
-      const uploadResult = await uploadPortraitToSupabaseStorage(buffer, extension, mimeType);
+      const uploadResult = await uploadPortraitToSupabaseStorage(
+        buffer,
+        extension,
+        mimeType,
+        previousPhotoUrl
+      );
 
       if (!uploadResult.success || !uploadResult.publicUrl) {
         return NextResponse.json(
@@ -152,7 +166,7 @@ export async function POST(req: NextRequest) {
         bucket: uploadResult.bucket,
       });
     } else {
-      // Fallback only if Supabase environment variables are missing
+      // Fallback preview only if Supabase environment variables are missing
       const dataUri = `data:${mimeType};base64,${buffer.toString('base64')}`;
       return NextResponse.json({
         success: true,
@@ -162,9 +176,42 @@ export async function POST(req: NextRequest) {
       });
     }
   } catch (error: any) {
-    console.error('Error handling profile photo upload:', error);
+    console.error('[API upload-founder-photo] Server error uploading profile photo:', error);
     return NextResponse.json(
       { success: false, error: error?.message || 'Server error uploading profile photo' },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  try {
+    const authHeader = req.headers.get('authorization') || '';
+    const token = authHeader.replace(/^Bearer\s+/i, '').trim();
+
+    if (!token || !token.startsWith('rj_adm_')) {
+      return NextResponse.json(
+        { success: false, error: 'Unauthorized' },
+        { status: 401 }
+      );
+    }
+
+    const { searchParams } = new URL(req.url);
+    const photoUrl = searchParams.get('url') || searchParams.get('path');
+
+    if (!photoUrl) {
+      return NextResponse.json(
+        { success: false, error: 'No photo URL provided for deletion' },
+        { status: 400 }
+      );
+    }
+
+    const result = await deletePortraitFromSupabaseStorage(photoUrl);
+    return NextResponse.json(result);
+  } catch (error: any) {
+    console.error('[API upload-founder-photo] Delete error:', error);
+    return NextResponse.json(
+      { success: false, error: error?.message || 'Server error deleting photo' },
       { status: 500 }
     );
   }

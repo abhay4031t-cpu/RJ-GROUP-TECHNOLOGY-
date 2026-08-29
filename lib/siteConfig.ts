@@ -203,8 +203,12 @@ export async function fetchRemoteSiteConfig(): Promise<SiteConfig> {
 export async function uploadFounderPhoto(file: File): Promise<{ success: boolean; imagePath?: string; error?: string }> {
   try {
     const session = getAdminSession();
+    const current = getSiteConfig();
     const formData = new FormData();
     formData.append('file', file);
+    if (current.founder?.imagePath) {
+      formData.append('previousPhotoUrl', current.founder.imagePath);
+    }
 
     const headers: Record<string, string> = {};
     if (session?.token) {
@@ -224,7 +228,6 @@ export async function uploadFounderPhoto(file: File): Promise<{ success: boolean
     }
 
     // Update config with the new imagePath
-    const current = getSiteConfig();
     const updated: SiteConfig = {
       ...current,
       founder: {

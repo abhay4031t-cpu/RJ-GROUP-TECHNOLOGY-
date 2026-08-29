@@ -1,7 +1,8 @@
 'use client';
 
-import HomePage from '../page';
+import React from 'react';
+import { HomeView } from '@/components/HomeView';
 
 export default function AboutPage() {
-  return <HomePage />;
+  return <HomeView />;
 }

@@ -64,17 +64,106 @@ export function getSupabaseClient(): SupabaseClient | null {
 }
 
 /**
+ * Sanitizes an image extension (e.g. 'jpeg', 'image/png', '.jpg' -> 'jpg', 'png')
+ */
+export function sanitizeExtension(extOrMime?: string | null): string {
+  if (!extOrMime) return 'jpg';
+  let cleaned = extOrMime.toLowerCase().trim();
+  if (cleaned.startsWith('.')) cleaned = cleaned.slice(1);
+  if (cleaned.includes('/')) {
+    cleaned = cleaned.split('/').pop() || 'jpg';
+  }
+  if (cleaned === 'jpeg') return 'jpg';
+  cleaned = cleaned.replace(/[^a-z0-9]/g, '');
+  if (!['jpg', 'png', 'webp', 'gif', 'avif'].includes(cleaned)) {
+    return 'jpg';
+  }
+  return cleaned;
+}
+
+/**
  * Builds a strictly sanitized relative file path for Supabase Storage.
  * Output format: "founder/founder-<timestamp>-<random>.<ext>"
- * Ensures NO leading slashes, backslashes, full URLs, or duplicate bucket prefixes.
+ * Guarantees NO leading slash, NO backslashes, NO full URL, NO bucket prefix, NO spaces.
  */
-export function generateFounderStoragePath(extension: string): string {
+export function generateFounderStoragePath(extensionOrFilename?: string | null): string {
   const timestamp = Date.now();
-  const randomStr = Math.random().toString(36).substring(2, 8);
-  const cleanExt = (extension || 'jpg').replace(/[^a-zA-Z0-9]/g, '').toLowerCase() || 'jpg';
+  const randomStr = Math.random().toString(36).substring(2, 9);
   
-  // Format: founder/founder-<timestamp>-<random>.<ext>
+  let ext = 'jpg';
+  if (extensionOrFilename && typeof extensionOrFilename === 'string') {
+    if (extensionOrFilename.includes('.')) {
+      const parts = extensionOrFilename.split('.');
+      ext = parts[parts.length - 1];
+    } else {
+      ext = extensionOrFilename;
+    }
+  }
+  const cleanExt = sanitizeExtension(ext);
+  
+  // Format strictly: founder/founder-<timestamp>-<random>.<ext>
   return `founder/founder-${timestamp}-${randomStr}.${cleanExt}`;
+}
+
+/**
+ * Extracts and strictly sanitizes a relative object path within the 'founder-portraits' bucket.
+ * Handles full URLs (e.g. https://.../storage/v1/object/public/founder-portraits/founder/xyz.jpg),
+ * paths with leading slashes (/founder/xyz.jpg), duplicate bucket names, query strings, etc.
+ * 
+ * Returns clean relative path: "founder/<filename>.<ext>" or null if invalid.
+ */
+export function extractRelativeStoragePath(input: string | null | undefined): string | null {
+  if (!input || typeof input !== 'string') return null;
+
+  let pathStr = input.trim();
+  if (!pathStr || pathStr === 'undefined' || pathStr === 'null') return null;
+
+  // 1. Strip quotes
+  pathStr = pathStr.replace(/^["']|["']$/g, '').trim();
+
+  // 2. If it's a full URL, parse pathname
+  if (pathStr.startsWith('http://') || pathStr.startsWith('https://')) {
+    try {
+      const urlObj = new URL(pathStr);
+      pathStr = urlObj.pathname;
+    } catch {
+      pathStr = pathStr.split('?')[0].split('#')[0];
+    }
+  } else {
+    pathStr = pathStr.split('?')[0].split('#')[0];
+  }
+
+  // 3. Normalize slashes
+  pathStr = pathStr.replace(/\\+/g, '/');
+
+  // 4. Look for known Supabase storage URL prefixes in pathname
+  const bucketMarker = `/${SUPABASE_FOUNDER_BUCKET}/`;
+  const markerIdx = pathStr.indexOf(bucketMarker);
+  if (markerIdx !== -1) {
+    pathStr = pathStr.slice(markerIdx + bucketMarker.length);
+  } else if (pathStr.startsWith(`${SUPABASE_FOUNDER_BUCKET}/`)) {
+    pathStr = pathStr.slice(SUPABASE_FOUNDER_BUCKET.length + 1);
+  }
+
+  // 5. Strip all leading and trailing slashes
+  pathStr = pathStr.replace(/^\/+/, '').replace(/\/+$/, '').trim();
+
+  // 6. Ensure it belongs to the 'founder' folder
+  if (!pathStr.startsWith('founder/')) {
+    const filename = pathStr.split('/').pop()?.trim();
+    if (!filename) return null;
+    pathStr = `founder/${filename}`;
+  }
+
+  // 7. Sanitize filename segment
+  const parts = pathStr.split('/');
+  const rawFilename = parts[parts.length - 1];
+  const cleanFilename = rawFilename.replace(/[^a-zA-Z0-9._-]/g, '_');
+  if (!cleanFilename || cleanFilename === '.' || cleanFilename === '..') {
+    return null;
+  }
+
+  return `founder/${cleanFilename}`;
 }
 
 export interface UploadPortraitResult {
@@ -86,12 +175,73 @@ export interface UploadPortraitResult {
 }
 
 /**
+ * Deletes an existing founder portrait from Supabase Storage.
+ * Safely handles full URLs, relative paths, or local fallback assets (which are ignored).
+ */
+export async function deletePortraitFromSupabaseStorage(
+  imagePathOrUrl: string | null | undefined
+): Promise<{ success: boolean; error?: string; deletedPath?: string }> {
+  if (!imagePathOrUrl) {
+    return { success: true };
+  }
+
+  // If it's a local static asset (e.g. /abhay-maurya.jpg or default placeholder), do not attempt deletion
+  if (
+    imagePathOrUrl.startsWith('/') &&
+    !imagePathOrUrl.includes('founder-portraits') &&
+    !imagePathOrUrl.startsWith('/founder/')
+  ) {
+    return { success: true };
+  }
+
+  const relativePath = extractRelativeStoragePath(imagePathOrUrl);
+  if (!relativePath) {
+    return { success: true };
+  }
+
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    return {
+      success: false,
+      error: 'Supabase client not configured for deletion',
+    };
+  }
+
+  console.log(`[Supabase Storage] Deleting previous portrait -> Bucket: "${SUPABASE_FOUNDER_BUCKET}", Object Path: "${relativePath}"`);
+
+  try {
+    const { error } = await supabase.storage
+      .from(SUPABASE_FOUNDER_BUCKET)
+      .remove([relativePath]);
+
+    if (error) {
+      console.error(`[Supabase Storage] Delete error for Bucket: "${SUPABASE_FOUNDER_BUCKET}", Object Path: "${relativePath}":`, error);
+      return {
+        success: false,
+        error: `Supabase Storage Delete Error for "${relativePath}": ${error.message}`,
+      };
+    }
+
+    console.log(`[Supabase Storage] Successfully deleted object: "${relativePath}"`);
+    return { success: true, deletedPath: relativePath };
+  } catch (err: any) {
+    console.error(`[Supabase Storage] Unexpected error deleting object "${relativePath}":`, err);
+    return {
+      success: false,
+      error: err?.message || 'Exception during Supabase Storage deletion',
+    };
+  }
+}
+
+/**
  * Uploads a founder portrait buffer directly to Supabase Storage 'founder-portraits' bucket.
+ * Guarantees a strictly valid relative path: "founder/<unique-filename>.<extension>".
  */
 export async function uploadPortraitToSupabaseStorage(
   buffer: Buffer | Uint8Array,
-  fileNameOrExtension: string,
-  contentType: string
+  fileNameOrExtension?: string | null,
+  contentType?: string | null,
+  oldPhotoPathOrUrl?: string | null
 ): Promise<UploadPortraitResult> {
   const creds = getSupabaseCredentials();
   const supabase = getSupabaseClient();
@@ -99,103 +249,113 @@ export async function uploadPortraitToSupabaseStorage(
   if (!supabase || !creds) {
     return {
       success: false,
-      error: 'Supabase environment variables (VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY) are not configured in the environment.',
+      error: 'Supabase credentials (SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY / VITE_SUPABASE_ANON_KEY) are not configured.',
     };
   }
 
   const bucket = SUPABASE_FOUNDER_BUCKET;
 
-  // Generate or sanitize storage path
-  let relativePath: string;
-  if (fileNameOrExtension.includes('/')) {
-    // If a path was passed, sanitize it rigorously
-    relativePath = fileNameOrExtension
-      .replace(/^["']|["']$/g, '')
-      .replace(/\\+/g, '/')
-      .replace(/^\/+/, '') // No leading slash!
-      .trim();
+  // Always generate a clean, validated relative path strictly formatted as:
+  // "founder/founder-<timestamp>-<random>.<extension>"
+  const relativePath = generateFounderStoragePath(fileNameOrExtension);
 
-    // Strip duplicate bucket prefix if present
-    if (relativePath.startsWith(`${bucket}/`)) {
-      relativePath = relativePath.slice(bucket.length + 1).replace(/^\/+/, '');
-    }
-  } else {
-    // Extract extension and generate standard clean path: founder/founder-<timestamp>-<random>.<ext>
-    const ext = fileNameOrExtension.includes('.')
-      ? fileNameOrExtension.split('.').pop() || 'jpg'
-      : fileNameOrExtension;
-    relativePath = generateFounderStoragePath(ext);
-  }
-
-  // Safety assertions
-  if (!relativePath || relativePath.startsWith('/') || relativePath.includes('\\')) {
+  // Validate the path satisfies all strict constraints:
+  // - Never empty, null, or undefined
+  // - Never starts with '/' or contains '\\'
+  // - Never starts with 'http://' or 'https://'
+  // - Strictly 'founder/<filename>.<ext>'
+  if (
+    !relativePath ||
+    relativePath.startsWith('/') ||
+    relativePath.includes('\\') ||
+    relativePath.startsWith('http://') ||
+    relativePath.startsWith('https://') ||
+    !relativePath.startsWith('founder/')
+  ) {
+    const errorMsg = `Invalid storage path: "${relativePath}". Supabase Storage upload requires a valid relative path formatted as "founder/<unique-filename>.<ext>".`;
+    console.error(`[Supabase Storage] ${errorMsg}`);
     return {
       success: false,
-      error: `Invalid storage path generated: "${relativePath}". Storage paths must not start with a slash or contain backslashes.`,
+      error: errorMsg,
     };
   }
 
-  console.log(`[Supabase Storage] Uploading to Bucket: "${bucket}", Relative Path: "${relativePath}", Content-Type: "${contentType}"`);
+  const finalContentType = contentType || 'image/jpeg';
+
+  console.log(`[Supabase Storage] Uploading object -> Bucket: "${bucket}", Object Path: "${relativePath}", Content-Type: "${finalContentType}", Size: ${buffer.length} bytes`);
 
   try {
-    // 1. Upload the object to the bucket with upsert
-    const { data: uploadData, error: uploadError } = await supabase.storage
+    // 1. Upload to Supabase Storage bucket 'founder-portraits'
+    const { error: uploadError } = await supabase.storage
       .from(bucket)
       .upload(relativePath, buffer, {
-        contentType,
+        contentType: finalContentType,
         upsert: true,
         cacheControl: '3600',
       });
 
     if (uploadError) {
-      console.error('[Supabase Storage] Upload error details:', uploadError);
-      
-      const errorMessage = uploadError.message || (uploadError as any).error || 'Upload error';
-      
-      // Provide clear actionable feedback if bucket does not exist or permissions are restricted
+      console.error(
+        `[Supabase Storage] Upload FAILED -> Bucket: "${bucket}", Object Path: "${relativePath}". Details:`,
+        uploadError
+      );
+
+      const rawErrorMsg = uploadError.message || (uploadError as any).error || 'Upload failed';
+
       if (
-        errorMessage.toLowerCase().includes('bucket not found') ||
+        rawErrorMsg.toLowerCase().includes('bucket not found') ||
         (uploadError as any).statusCode === 404 ||
         (uploadError as any).statusCode === '404'
       ) {
         return {
           success: false,
-          error: `Supabase Storage bucket "${bucket}" not found. Please ensure the public bucket named "${bucket}" exists in your Supabase dashboard.`,
+          error: `Supabase Storage Bucket "${bucket}" not found. Please ensure the bucket "${bucket}" exists in your Supabase project.`,
         };
       }
 
       if (
-        errorMessage.toLowerCase().includes('row-level security') ||
-        errorMessage.toLowerCase().includes('rls') ||
+        rawErrorMsg.toLowerCase().includes('row-level security') ||
+        rawErrorMsg.toLowerCase().includes('rls') ||
         (uploadError as any).statusCode === 403 ||
         (uploadError as any).statusCode === '403'
       ) {
         return {
           success: false,
-          error: `Supabase Storage RLS policy error on bucket "${bucket}". Please ensure public INSERT/SELECT policies are enabled for "${bucket}".`,
+          error: `Supabase Storage RLS Policy error on Bucket "${bucket}", Path: "${relativePath}". Ensure SUPABASE_SERVICE_ROLE_KEY is set in your server environment variables or public SELECT policy exists.`,
         };
       }
 
       return {
         success: false,
-        error: `Supabase Storage Error: ${errorMessage}`,
+        error: `Supabase Storage Error for Bucket "${bucket}", Path "${relativePath}": ${rawErrorMsg}`,
       };
     }
 
-    // 2. Obtain the official public URL via Supabase Storage getPublicUrl()
+    // 2. Generate the official public URL using Supabase Storage getPublicUrl()
     const { data: publicUrlData } = supabase.storage
       .from(bucket)
       .getPublicUrl(relativePath);
 
     if (!publicUrlData || !publicUrlData.publicUrl) {
+      console.error(`[Supabase Storage] getPublicUrl returned empty data for Bucket: "${bucket}", Path: "${relativePath}"`);
       return {
         success: false,
-        error: 'Failed to retrieve public URL from Supabase Storage',
+        error: `Failed to retrieve public URL for Bucket "${bucket}", Path "${relativePath}" from Supabase Storage`,
       };
     }
 
     const publicUrl = publicUrlData.publicUrl;
-    console.log(`[Supabase Storage] Successfully generated Public URL: ${publicUrl}`);
+    console.log(`[Supabase Storage] Successfully uploaded and generated Public URL: ${publicUrl}`);
+
+    // 3. If an old photo was provided and is different, clean it up asynchronously
+    if (oldPhotoPathOrUrl && typeof oldPhotoPathOrUrl === 'string') {
+      const oldRelative = extractRelativeStoragePath(oldPhotoPathOrUrl);
+      if (oldRelative && oldRelative !== relativePath) {
+        deletePortraitFromSupabaseStorage(oldRelative).catch((delErr) => {
+          console.warn('[Supabase Storage] Non-blocking cleanup warning:', delErr);
+        });
+      }
+    }
 
     return {
       success: true,
@@ -204,10 +364,10 @@ export async function uploadPortraitToSupabaseStorage(
       bucket,
     };
   } catch (err: any) {
-    console.error('[Supabase Storage] Unexpected upload exception:', err);
+    console.error(`[Supabase Storage] Unexpected exception during upload to Bucket "${bucket}", Path "${relativePath}":`, err);
     return {
       success: false,
-      error: err?.message || 'Unexpected exception during Supabase Storage upload',
+      error: err?.message || `Unexpected exception during Supabase Storage upload to "${relativePath}"`,
     };
   }
 }
