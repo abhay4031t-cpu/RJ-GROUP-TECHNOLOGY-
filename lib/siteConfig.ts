@@ -1,4 +1,5 @@
 import { SITE_DATA, ServiceItem, PortfolioItem } from '@/data/content';
+import { getAdminSession } from '@/lib/adminAuth';
 
 export interface SiteConfig {
   founder: {
@@ -201,11 +202,19 @@ export async function fetchRemoteSiteConfig(): Promise<SiteConfig> {
 
 export async function uploadFounderPhoto(file: File): Promise<{ success: boolean; imagePath?: string; error?: string }> {
   try {
+    const session = getAdminSession();
     const formData = new FormData();
     formData.append('file', file);
 
+    const headers: Record<string, string> = {};
+    if (session?.token) {
+      headers['Authorization'] = `Bearer ${session.token}`;
+      headers['x-admin-email'] = session.email || '';
+    }
+
     const res = await fetch('/api/upload-founder-photo', {
       method: 'POST',
+      headers,
       body: formData,
     });
 

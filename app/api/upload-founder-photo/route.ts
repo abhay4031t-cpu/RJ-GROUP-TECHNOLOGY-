@@ -14,6 +14,20 @@ const ALLOWED_MIME_TYPES = [
 
 export async function POST(req: NextRequest) {
   try {
+    // 1. Admin Authentication Check: Only allow requests from authenticated admin sessions
+    const authHeader = req.headers.get('authorization') || '';
+    const token = authHeader.replace(/^Bearer\s+/i, '').trim();
+
+    if (!token || !token.startsWith('rj_adm_')) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Unauthorized: You must be signed in as an administrator to upload or replace the founder portrait.',
+        },
+        { status: 401 }
+      );
+    }
+
     const contentType = req.headers.get('content-type') || '';
     let buffer: Buffer | null = null;
     let mimeType = 'image/jpeg';

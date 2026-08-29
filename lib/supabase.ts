@@ -7,15 +7,16 @@ export const SUPABASE_FOUNDER_BUCKET = 'founder-portraits';
 
 export function getSupabaseCredentials(): { url: string; key: string } | null {
   const rawUrl =
+    process.env.SUPABASE_URL ||
     process.env.VITE_SUPABASE_URL ||
-    process.env.NEXT_PUBLIC_SUPABASE_URL ||
-    process.env.SUPABASE_URL;
+    process.env.NEXT_PUBLIC_SUPABASE_URL;
 
+  // On the server/API routes, prefer SUPABASE_SERVICE_ROLE_KEY for administrative storage access
   const rawKey =
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
     process.env.VITE_SUPABASE_ANON_KEY ||
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
     process.env.SUPABASE_ANON_KEY ||
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
     process.env.SUPABASE_KEY;
 
   if (!rawUrl || !rawKey) {
