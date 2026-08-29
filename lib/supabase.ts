@@ -1,95 +1,174 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
-// Lazy singleton client instances
-let supabaseInstance: SupabaseClient | null = null;
-let lastUsedCredsKey: string | null = null;
+// Lazy singleton admin client instance
+let adminSupabaseInstance: SupabaseClient | null = null;
+let lastUsedAdminKey: string | null = null;
 
 export const SUPABASE_FOUNDER_BUCKET = 'founder-portraits';
 
+export interface SupabaseConfigStatus {
+  hasUrl: boolean;
+  hasServiceRoleKey: boolean;
+  hasAnonKey: boolean;
+  cleanUrl: string | null;
+}
+
 /**
- * Retrieves and validates Supabase credentials from environment variables.
- * Cleans quotes, whitespace, and strips any paths (/storage/v1, /rest/v1, trailing slashes)
- * to guarantee that creds.url is strictly the base project origin: https://<project-ref>.supabase.co
+ * Checks the availability and validity of Supabase environment variables on the server.
  */
-export function getSupabaseCredentials(): { url: string; key: string } | null {
+export function getSupabaseConfigStatus(): SupabaseConfigStatus {
   const rawUrl =
     process.env.SUPABASE_URL ||
     process.env.VITE_SUPABASE_URL ||
     process.env.NEXT_PUBLIC_SUPABASE_URL;
 
-  // On the server/API routes, prefer SUPABASE_SERVICE_ROLE_KEY for administrative storage access
-  const rawKey =
+  const rawServiceKey =
     process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.SUPABASE_SERVICE_KEY;
+
+  const rawAnonKey =
     process.env.VITE_SUPABASE_ANON_KEY ||
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
     process.env.SUPABASE_ANON_KEY ||
     process.env.SUPABASE_KEY;
 
-  if (!rawUrl || !rawKey) {
-    return null;
+  let cleanUrl: string | null = null;
+  if (rawUrl && typeof rawUrl === 'string') {
+    let trimmed = rawUrl.trim().replace(/^["']|["']$/g, '').trim();
+    if (trimmed) {
+      if (!trimmed.startsWith('http://') && !trimmed.startsWith('https://')) {
+        trimmed = `https://${trimmed}`;
+      }
+      try {
+        const parsed = new URL(trimmed);
+        cleanUrl = parsed.origin; // e.g. https://<project-ref>.supabase.co
+      } catch {
+        cleanUrl = trimmed.replace(/\/+$/, '');
+      }
+    }
   }
 
-  // 1. Clean URL: strip quotes and whitespace
-  let cleanUrl = rawUrl.trim().replace(/^["']|["']$/g, '').trim();
-
-  if (!cleanUrl) {
-    return null;
-  }
-
-  // Ensure protocol is present
-  if (!cleanUrl.startsWith('http://') && !cleanUrl.startsWith('https://')) {
-    cleanUrl = `https://${cleanUrl}`;
-  }
-
-  // Parse URL and extract STRICTLY the origin (protocol + host), e.g. https://xyz.supabase.co
-  // This removes any accidental /storage/v1, /storage/v1/object, /rest/v1, or trailing slashes
-  try {
-    const parsedUrl = new URL(cleanUrl);
-    cleanUrl = parsedUrl.origin;
-  } catch (err) {
-    console.warn('[Supabase] Failed to parse URL with URL constructor, falling back to regex clean:', err);
-    cleanUrl = cleanUrl.replace(/\/+$/, '');
-  }
-
-  // 2. Clean Key: strip quotes, whitespace, and optional "Bearer " prefix
-  let cleanKey = rawKey.trim().replace(/^["']|["']$/g, '').trim();
-  if (cleanKey.startsWith('Bearer ')) {
-    cleanKey = cleanKey.slice(7).trim();
-  }
-
-  if (!cleanUrl || !cleanKey) {
-    return null;
-  }
-
-  return { url: cleanUrl, key: cleanKey };
+  return {
+    hasUrl: Boolean(cleanUrl),
+    hasServiceRoleKey: Boolean(rawServiceKey && rawServiceKey.trim().length > 0),
+    hasAnonKey: Boolean(rawAnonKey && rawAnonKey.trim().length > 0),
+    cleanUrl,
+  };
 }
 
 /**
- * Returns a configured Supabase client instance.
+ * Retrieves and validates server-side administrative credentials.
+ * Prioritizes SUPABASE_SERVICE_ROLE_KEY for server-side operations to bypass RLS.
  */
-export function getSupabaseClient(forceNew = false): SupabaseClient | null {
-  const creds = getSupabaseCredentials();
-  if (!creds) {
+export function getSupabaseAdminCredentials(): {
+  url: string;
+  key: string;
+  isServiceRole: boolean;
+} | null {
+  const status = getSupabaseConfigStatus();
+
+  if (!status.cleanUrl) {
     return null;
   }
 
+  // 1. Check for Service Role Key (Required for bypassing Storage RLS securely on server)
+  const rawServiceKey =
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.SUPABASE_SERVICE_KEY;
+
+  if (rawServiceKey && typeof rawServiceKey === 'string' && rawServiceKey.trim().length > 0) {
+    let cleanKey = rawServiceKey.trim().replace(/^["']|["']$/g, '').trim();
+    if (cleanKey.startsWith('Bearer ')) {
+      cleanKey = cleanKey.slice(7).trim();
+    }
+    if (cleanKey) {
+      return {
+        url: status.cleanUrl,
+        key: cleanKey,
+        isServiceRole: true,
+      };
+    }
+  }
+
+  // 2. Fallback to anon key if service role key is not configured
+  const rawAnonKey =
+    process.env.VITE_SUPABASE_ANON_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+    process.env.SUPABASE_ANON_KEY ||
+    process.env.SUPABASE_KEY;
+
+  if (rawAnonKey && typeof rawAnonKey === 'string' && rawAnonKey.trim().length > 0) {
+    let cleanKey = rawAnonKey.trim().replace(/^["']|["']$/g, '').trim();
+    if (cleanKey.startsWith('Bearer ')) {
+      cleanKey = cleanKey.slice(7).trim();
+    }
+    if (cleanKey) {
+      return {
+        url: status.cleanUrl,
+        key: cleanKey,
+        isServiceRole: false,
+      };
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Returns a configured server-side Supabase client instance.
+ */
+export function getSupabaseAdminClient(forceNew = false): {
+  client: SupabaseClient | null;
+  isServiceRole: boolean;
+  error?: string;
+} {
+  const creds = getSupabaseAdminCredentials();
+
+  if (!creds) {
+    const status = getSupabaseConfigStatus();
+    if (!status.hasUrl) {
+      return {
+        client: null,
+        isServiceRole: false,
+        error:
+          'SUPABASE_URL is missing. Please configure SUPABASE_URL (e.g. https://<project-ref>.supabase.co) in your environment variables.',
+      };
+    }
+    return {
+      client: null,
+      isServiceRole: false,
+      error:
+        'SUPABASE_SERVICE_ROLE_KEY is missing. Please configure SUPABASE_SERVICE_ROLE_KEY in your environment variables to allow server-side uploads.',
+    };
+  }
+
   const credsKey = `${creds.url}::${creds.key}`;
-  if (!forceNew && supabaseInstance && lastUsedCredsKey === credsKey) {
-    return supabaseInstance;
+  if (!forceNew && adminSupabaseInstance && lastUsedAdminKey === credsKey) {
+    return {
+      client: adminSupabaseInstance,
+      isServiceRole: creds.isServiceRole,
+    };
   }
 
   try {
-    supabaseInstance = createClient(creds.url, creds.key, {
+    adminSupabaseInstance = createClient(creds.url, creds.key, {
       auth: {
         persistSession: false,
         autoRefreshToken: false,
       },
     });
-    lastUsedCredsKey = credsKey;
-    return supabaseInstance;
-  } catch (err) {
-    console.error('[Supabase] Failed to initialize Supabase client:', err);
-    return null;
+    lastUsedAdminKey = credsKey;
+    return {
+      client: adminSupabaseInstance,
+      isServiceRole: creds.isServiceRole,
+    };
+  } catch (err: any) {
+    console.error('[Supabase Admin] Failed to initialize Supabase client:', err);
+    return {
+      client: null,
+      isServiceRole: creds.isServiceRole,
+      error: `Failed to initialize Supabase client: ${err?.message || 'Unknown error'}`,
+    };
   }
 }
 
@@ -119,7 +198,7 @@ export function sanitizeExtension(extOrMime?: string | null): string {
 export function generateFounderStoragePath(extensionOrFilename?: string | null): string {
   const timestamp = Date.now();
   const randomStr = Math.random().toString(36).substring(2, 9);
-  
+
   let ext = 'jpg';
   if (extensionOrFilename && typeof extensionOrFilename === 'string') {
     if (extensionOrFilename.includes('.')) {
@@ -130,7 +209,7 @@ export function generateFounderStoragePath(extensionOrFilename?: string | null):
     }
   }
   const cleanExt = sanitizeExtension(ext);
-  
+
   // Format strictly: founder/founder-<timestamp>-<random>.<ext>
   return `founder/founder-${timestamp}-${randomStr}.${cleanExt}`;
 }
@@ -139,7 +218,7 @@ export function generateFounderStoragePath(extensionOrFilename?: string | null):
  * Extracts and strictly sanitizes a relative object path within the 'founder-portraits' bucket.
  * Handles full URLs (e.g. https://.../storage/v1/object/public/founder-portraits/founder/xyz.jpg),
  * paths with leading slashes (/founder/xyz.jpg), duplicate bucket names, query strings, etc.
- * 
+ *
  * Returns clean relative path: "founder/<filename>.<ext>" or null if invalid.
  */
 export function extractRelativeStoragePath(input: string | null | undefined): string | null {
@@ -229,15 +308,17 @@ export async function deletePortraitFromSupabaseStorage(
     return { success: true };
   }
 
-  const supabase = getSupabaseClient();
+  const { client: supabase, error: clientErr } = getSupabaseAdminClient();
   if (!supabase) {
     return {
       success: false,
-      error: 'Supabase client not configured for deletion',
+      error: clientErr || 'Supabase admin client not configured for deletion',
     };
   }
 
-  console.log(`[Supabase Storage] Deleting previous portrait -> Bucket: "${SUPABASE_FOUNDER_BUCKET}", Object Path: "${relativePath}"`);
+  console.log(
+    `[Supabase Storage] Deleting previous portrait -> Bucket: "${SUPABASE_FOUNDER_BUCKET}", Object Path: "${relativePath}"`
+  );
 
   try {
     const { error } = await supabase.storage
@@ -245,7 +326,10 @@ export async function deletePortraitFromSupabaseStorage(
       .remove([relativePath]);
 
     if (error) {
-      console.error(`[Supabase Storage] Delete error for Bucket: "${SUPABASE_FOUNDER_BUCKET}", Object Path: "${relativePath}":`, error);
+      console.error(
+        `[Supabase Storage] Delete error for Bucket: "${SUPABASE_FOUNDER_BUCKET}", Object Path: "${relativePath}":`,
+        error
+      );
       return {
         success: false,
         error: `Supabase Storage Delete Error for Bucket "${SUPABASE_FOUNDER_BUCKET}", Object Path "${relativePath}": ${error.message}`,
@@ -255,7 +339,10 @@ export async function deletePortraitFromSupabaseStorage(
     console.log(`[Supabase Storage] Successfully deleted object: "${relativePath}"`);
     return { success: true, deletedPath: relativePath };
   } catch (err: any) {
-    console.error(`[Supabase Storage] Unexpected error deleting object "${relativePath}":`, err);
+    console.error(
+      `[Supabase Storage] Unexpected error deleting object "${relativePath}":`,
+      err
+    );
     return {
       success: false,
       error: err?.message || 'Exception during Supabase Storage deletion',
@@ -266,6 +353,7 @@ export async function deletePortraitFromSupabaseStorage(
 /**
  * Uploads a founder portrait buffer directly to Supabase Storage 'founder-portraits' bucket.
  * Guarantees a strictly valid relative path: "founder/<unique-filename>.<extension>".
+ * Uses SUPABASE_SERVICE_ROLE_KEY to bypass storage RLS policies securely on the server.
  */
 export async function uploadPortraitToSupabaseStorage(
   buffer: Buffer | Uint8Array,
@@ -273,13 +361,15 @@ export async function uploadPortraitToSupabaseStorage(
   contentType?: string | null,
   oldPhotoPathOrUrl?: string | null
 ): Promise<UploadPortraitResult> {
-  const creds = getSupabaseCredentials();
-  const supabase = getSupabaseClient();
+  const creds = getSupabaseAdminCredentials();
+  const { client: supabase, isServiceRole, error: initErr } = getSupabaseAdminClient();
 
   if (!supabase || !creds) {
     return {
       success: false,
-      error: 'Supabase credentials (SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY / VITE_SUPABASE_ANON_KEY) are not configured in environment variables.',
+      error:
+        initErr ||
+        'Supabase credentials (SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY) are not configured.',
     };
   }
 
@@ -290,10 +380,6 @@ export async function uploadPortraitToSupabaseStorage(
   const relativePath = generateFounderStoragePath(fileNameOrExtension);
 
   // Validate the path satisfies all strict constraints:
-  // - Never empty, null, or undefined
-  // - Never starts with '/' or contains '\\'
-  // - Never starts with 'http://' or 'https://'
-  // - Strictly 'founder/<filename>.<ext>'
   if (
     !relativePath ||
     relativePath.startsWith('/') ||
@@ -312,13 +398,15 @@ export async function uploadPortraitToSupabaseStorage(
 
   const finalContentType = contentType || 'image/jpeg';
 
-  // Log the final Supabase URL, bucket, and relative path immediately before upload (WITHOUT the service key)
+  // Log pre-upload target details (NEVER log the secret key)
   console.log(
-    `[Supabase Storage] Final Target -> Base URL: "${creds.url}", Bucket: "${bucket}", Relative Path: "${relativePath}", Content-Type: "${finalContentType}", Size: ${buffer.length} bytes`
+    `[Supabase Storage Server] Preparing upload -> Base URL: "${creds.url}", Bucket: "${bucket}", Relative Path: "${relativePath}", Auth Key Type: ${
+      isServiceRole ? 'SUPABASE_SERVICE_ROLE_KEY (RLS bypassed)' : 'ANON_KEY (RLS active)'
+    }, Content-Type: "${finalContentType}", Size: ${buffer.length} bytes`
   );
 
   try {
-    // 1. Upload to Supabase Storage bucket 'founder-portraits'
+    // 1. Upload buffer to Supabase Storage 'founder-portraits' bucket
     const { error: uploadError } = await supabase.storage
       .from(bucket)
       .upload(relativePath, buffer, {
@@ -329,7 +417,7 @@ export async function uploadPortraitToSupabaseStorage(
 
     if (uploadError) {
       console.error(
-        `[Supabase Storage] Upload FAILED -> Bucket: "${bucket}", Object Path: "${relativePath}". Error details:`,
+        `[Supabase Storage Server] Upload FAILED -> Bucket: "${bucket}", Object Path: "${relativePath}". Error details:`,
         uploadError
       );
 
@@ -352,9 +440,15 @@ export async function uploadPortraitToSupabaseStorage(
         (uploadError as any).statusCode === 403 ||
         (uploadError as any).statusCode === '403'
       ) {
+        if (!isServiceRole) {
+          return {
+            success: false,
+            error: `Supabase Storage RLS Policy Error: The server is currently using an ANON key because SUPABASE_SERVICE_ROLE_KEY is not set. In Supabase, the 'founder-portraits' bucket has RLS enabled with only a public SELECT policy. Please add SUPABASE_SERVICE_ROLE_KEY to your environment variables (Settings / Hosting env vars) so the server can upload securely without requiring public INSERT policies.`,
+          };
+        }
         return {
           success: false,
-          error: `Supabase Storage RLS Policy error on Bucket "${bucket}", Path: "${relativePath}". Ensure SUPABASE_SERVICE_ROLE_KEY is set in your server environment variables or public SELECT policy exists.`,
+          error: `Supabase Storage RLS Policy error on Bucket "${bucket}", Path: "${relativePath}". Please verify the SUPABASE_SERVICE_ROLE_KEY configured in your server environment variables.`,
         };
       }
 
@@ -370,7 +464,9 @@ export async function uploadPortraitToSupabaseStorage(
       .getPublicUrl(relativePath);
 
     if (!publicUrlData || !publicUrlData.publicUrl) {
-      console.error(`[Supabase Storage] getPublicUrl returned empty data for Bucket: "${bucket}", Path: "${relativePath}"`);
+      console.error(
+        `[Supabase Storage Server] getPublicUrl returned empty data for Bucket: "${bucket}", Path: "${relativePath}"`
+      );
       return {
         success: false,
         error: `Failed to retrieve public URL for Bucket "${bucket}", Path "${relativePath}" from Supabase Storage`,
@@ -378,14 +474,14 @@ export async function uploadPortraitToSupabaseStorage(
     }
 
     const publicUrl = publicUrlData.publicUrl;
-    console.log(`[Supabase Storage] Upload successful -> Public URL: ${publicUrl}`);
+    console.log(`[Supabase Storage Server] Upload successful -> Public URL: ${publicUrl}`);
 
     // 3. If an old photo was provided and is different, clean it up asynchronously
     if (oldPhotoPathOrUrl && typeof oldPhotoPathOrUrl === 'string') {
       const oldRelative = extractRelativeStoragePath(oldPhotoPathOrUrl);
       if (oldRelative && oldRelative !== relativePath) {
         deletePortraitFromSupabaseStorage(oldRelative).catch((delErr) => {
-          console.warn('[Supabase Storage] Non-blocking cleanup warning:', delErr);
+          console.warn('[Supabase Storage Server] Non-blocking cleanup warning:', delErr);
         });
       }
     }
@@ -397,10 +493,15 @@ export async function uploadPortraitToSupabaseStorage(
       bucket,
     };
   } catch (err: any) {
-    console.error(`[Supabase Storage] Unexpected exception during upload to Bucket "${bucket}", Path "${relativePath}":`, err);
+    console.error(
+      `[Supabase Storage Server] Unexpected exception during upload to Bucket "${bucket}", Path "${relativePath}":`,
+      err
+    );
     return {
       success: false,
-      error: err?.message || `Unexpected exception during Supabase Storage upload to "${relativePath}"`,
+      error:
+        err?.message ||
+        `Unexpected exception during Supabase Storage upload to "${relativePath}"`,
     };
   }
 }

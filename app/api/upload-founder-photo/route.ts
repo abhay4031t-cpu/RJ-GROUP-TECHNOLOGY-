@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
   uploadPortraitToSupabaseStorage,
-  getSupabaseCredentials,
+  getSupabaseAdminCredentials,
+  getSupabaseConfigStatus,
   deletePortraitFromSupabaseStorage,
 } from '@/lib/supabase';
 
@@ -134,10 +135,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const hasSupabase = getSupabaseCredentials();
+    const creds = getSupabaseAdminCredentials();
+    const configStatus = getSupabaseConfigStatus();
 
-    if (hasSupabase) {
-      // Primary Production Flow: Upload to Supabase Storage 'founder-portraits' bucket
+    if (creds && configStatus.hasUrl) {
+      // Primary Production Flow: Upload to Supabase Storage 'founder-portraits' bucket via Server Client
       const uploadResult = await uploadPortraitToSupabaseStorage(
         buffer,
         extension,
@@ -166,14 +168,19 @@ export async function POST(req: NextRequest) {
         bucket: uploadResult.bucket,
       });
     } else {
-      // Fallback preview only if Supabase environment variables are missing
-      const dataUri = `data:${mimeType};base64,${buffer.toString('base64')}`;
-      return NextResponse.json({
-        success: true,
-        message: 'Supabase credentials not configured. Temporary preview loaded.',
-        url: dataUri,
-        imagePath: dataUri,
-      });
+      // Return clear configuration guidance if required environment variables are missing
+      const missingVars: string[] = [];
+      if (!configStatus.hasUrl) missingVars.push('SUPABASE_URL (e.g. https://<project-ref>.supabase.co)');
+      if (!configStatus.hasServiceRoleKey) missingVars.push('SUPABASE_SERVICE_ROLE_KEY (found under Supabase Dashboard > Project Settings > API > service_role secret)');
+
+      return NextResponse.json(
+        {
+          success: false,
+          error: `Missing required Supabase server configuration: ${missingVars.join(', ')}. Please configure these environment variables in your hosting settings.`,
+          configStatus,
+        },
+        { status: 400 }
+      );
     }
   } catch (error: any) {
     console.error('[API upload-founder-photo] Server error uploading profile photo:', error);
