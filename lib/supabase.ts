@@ -2,9 +2,15 @@ import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
 // Lazy singleton client instances
 let supabaseInstance: SupabaseClient | null = null;
+let lastUsedCredsKey: string | null = null;
 
 export const SUPABASE_FOUNDER_BUCKET = 'founder-portraits';
 
+/**
+ * Retrieves and validates Supabase credentials from environment variables.
+ * Cleans quotes, whitespace, and strips any paths (/storage/v1, /rest/v1, trailing slashes)
+ * to guarantee that creds.url is strictly the base project origin: https://<project-ref>.supabase.co
+ */
 export function getSupabaseCredentials(): { url: string; key: string } | null {
   const rawUrl =
     process.env.SUPABASE_URL ||
@@ -23,16 +29,33 @@ export function getSupabaseCredentials(): { url: string; key: string } | null {
     return null;
   }
 
-  // Sanitize URL: strip quotes, leading/trailing whitespace, and any trailing slashes
-  const cleanUrl = rawUrl
-    .trim()
-    .replace(/^["']|["']$/g, '')
-    .replace(/\/+$/, '');
+  // 1. Clean URL: strip quotes and whitespace
+  let cleanUrl = rawUrl.trim().replace(/^["']|["']$/g, '').trim();
 
-  // Sanitize Key: strip quotes and whitespace
-  const cleanKey = rawKey
-    .trim()
-    .replace(/^["']|["']$/g, '');
+  if (!cleanUrl) {
+    return null;
+  }
+
+  // Ensure protocol is present
+  if (!cleanUrl.startsWith('http://') && !cleanUrl.startsWith('https://')) {
+    cleanUrl = `https://${cleanUrl}`;
+  }
+
+  // Parse URL and extract STRICTLY the origin (protocol + host), e.g. https://xyz.supabase.co
+  // This removes any accidental /storage/v1, /storage/v1/object, /rest/v1, or trailing slashes
+  try {
+    const parsedUrl = new URL(cleanUrl);
+    cleanUrl = parsedUrl.origin;
+  } catch (err) {
+    console.warn('[Supabase] Failed to parse URL with URL constructor, falling back to regex clean:', err);
+    cleanUrl = cleanUrl.replace(/\/+$/, '');
+  }
+
+  // 2. Clean Key: strip quotes, whitespace, and optional "Bearer " prefix
+  let cleanKey = rawKey.trim().replace(/^["']|["']$/g, '').trim();
+  if (cleanKey.startsWith('Bearer ')) {
+    cleanKey = cleanKey.slice(7).trim();
+  }
 
   if (!cleanUrl || !cleanKey) {
     return null;
@@ -41,12 +64,18 @@ export function getSupabaseCredentials(): { url: string; key: string } | null {
   return { url: cleanUrl, key: cleanKey };
 }
 
-export function getSupabaseClient(): SupabaseClient | null {
-  if (supabaseInstance) return supabaseInstance;
-
+/**
+ * Returns a configured Supabase client instance.
+ */
+export function getSupabaseClient(forceNew = false): SupabaseClient | null {
   const creds = getSupabaseCredentials();
   if (!creds) {
     return null;
+  }
+
+  const credsKey = `${creds.url}::${creds.key}`;
+  if (!forceNew && supabaseInstance && lastUsedCredsKey === credsKey) {
+    return supabaseInstance;
   }
 
   try {
@@ -56,6 +85,7 @@ export function getSupabaseClient(): SupabaseClient | null {
         autoRefreshToken: false,
       },
     });
+    lastUsedCredsKey = credsKey;
     return supabaseInstance;
   } catch (err) {
     console.error('[Supabase] Failed to initialize Supabase client:', err);
@@ -64,7 +94,7 @@ export function getSupabaseClient(): SupabaseClient | null {
 }
 
 /**
- * Sanitizes an image extension (e.g. 'jpeg', 'image/png', '.jpg' -> 'jpg', 'png')
+ * Sanitizes an image extension (e.g. 'jpeg', 'image/png', '.jpg' -> 'jpg', 'png', etc.)
  */
 export function sanitizeExtension(extOrMime?: string | null): string {
   if (!extOrMime) return 'jpg';
@@ -218,7 +248,7 @@ export async function deletePortraitFromSupabaseStorage(
       console.error(`[Supabase Storage] Delete error for Bucket: "${SUPABASE_FOUNDER_BUCKET}", Object Path: "${relativePath}":`, error);
       return {
         success: false,
-        error: `Supabase Storage Delete Error for "${relativePath}": ${error.message}`,
+        error: `Supabase Storage Delete Error for Bucket "${SUPABASE_FOUNDER_BUCKET}", Object Path "${relativePath}": ${error.message}`,
       };
     }
 
@@ -249,7 +279,7 @@ export async function uploadPortraitToSupabaseStorage(
   if (!supabase || !creds) {
     return {
       success: false,
-      error: 'Supabase credentials (SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY / VITE_SUPABASE_ANON_KEY) are not configured.',
+      error: 'Supabase credentials (SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY / VITE_SUPABASE_ANON_KEY) are not configured in environment variables.',
     };
   }
 
@@ -282,7 +312,10 @@ export async function uploadPortraitToSupabaseStorage(
 
   const finalContentType = contentType || 'image/jpeg';
 
-  console.log(`[Supabase Storage] Uploading object -> Bucket: "${bucket}", Object Path: "${relativePath}", Content-Type: "${finalContentType}", Size: ${buffer.length} bytes`);
+  // Log the final Supabase URL, bucket, and relative path immediately before upload (WITHOUT the service key)
+  console.log(
+    `[Supabase Storage] Final Target -> Base URL: "${creds.url}", Bucket: "${bucket}", Relative Path: "${relativePath}", Content-Type: "${finalContentType}", Size: ${buffer.length} bytes`
+  );
 
   try {
     // 1. Upload to Supabase Storage bucket 'founder-portraits'
@@ -296,7 +329,7 @@ export async function uploadPortraitToSupabaseStorage(
 
     if (uploadError) {
       console.error(
-        `[Supabase Storage] Upload FAILED -> Bucket: "${bucket}", Object Path: "${relativePath}". Details:`,
+        `[Supabase Storage] Upload FAILED -> Bucket: "${bucket}", Object Path: "${relativePath}". Error details:`,
         uploadError
       );
 
@@ -309,7 +342,7 @@ export async function uploadPortraitToSupabaseStorage(
       ) {
         return {
           success: false,
-          error: `Supabase Storage Bucket "${bucket}" not found. Please ensure the bucket "${bucket}" exists in your Supabase project.`,
+          error: `Supabase Storage Bucket "${bucket}" not found in project ${creds.url}. Please ensure the bucket "${bucket}" exists in your Supabase project.`,
         };
       }
 
@@ -345,7 +378,7 @@ export async function uploadPortraitToSupabaseStorage(
     }
 
     const publicUrl = publicUrlData.publicUrl;
-    console.log(`[Supabase Storage] Successfully uploaded and generated Public URL: ${publicUrl}`);
+    console.log(`[Supabase Storage] Upload successful -> Public URL: ${publicUrl}`);
 
     // 3. If an old photo was provided and is different, clean it up asynchronously
     if (oldPhotoPathOrUrl && typeof oldPhotoPathOrUrl === 'string') {
