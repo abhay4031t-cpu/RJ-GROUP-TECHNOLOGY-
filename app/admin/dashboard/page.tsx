@@ -198,14 +198,19 @@ export default function AdminDashboardPage() {
     try {
       const res = await uploadFounderPhoto(file);
       if (res.success && res.imagePath) {
-        setConfigState((prev) => ({
-          ...prev,
-          founder: {
-            ...prev.founder,
-            imagePath: res.imagePath!,
-          },
-        }));
-        setPhotoUploadSuccess('Profile picture uploaded and permanently saved across the website!');
+        const newImagePath = res.imagePath;
+        setConfigState((prev) => {
+          const updated = {
+            ...prev,
+            founder: {
+              ...prev.founder,
+              imagePath: newImagePath,
+            },
+          };
+          saveSiteConfig(updated);
+          return updated;
+        });
+        setPhotoUploadSuccess('Profile picture uploaded and permanently saved to Supabase Storage!');
         setTimeout(() => setPhotoUploadSuccess(null), 5000);
       } else {
         setPhotoUploadError(res.error || 'Failed to upload and save image.');

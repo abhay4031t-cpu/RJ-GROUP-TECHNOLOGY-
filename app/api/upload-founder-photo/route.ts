@@ -1,6 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server';
-import fs from 'fs/promises';
-import path from 'path';
 import { DEFAULT_SITE_CONFIG, SiteConfig } from '@/lib/siteConfig';
 import { uploadPortraitToSupabaseStorage, getSupabaseCredentials } from '@/lib/supabase';
 
@@ -13,27 +11,6 @@ const ALLOWED_MIME_TYPES = [
   'image/gif',
   'image/avif',
 ];
-
-const CONFIG_FILE_PATH = path.join(process.cwd(), 'data', 'site-config.json');
-
-async function getOrInitConfig(): Promise<SiteConfig> {
-  try {
-    const raw = await fs.readFile(CONFIG_FILE_PATH, 'utf-8');
-    return JSON.parse(raw);
-  } catch {
-    return DEFAULT_SITE_CONFIG;
-  }
-}
-
-async function tryPersistConfig(updatedConfig: SiteConfig): Promise<void> {
-  try {
-    await fs.mkdir(path.dirname(CONFIG_FILE_PATH), { recursive: true });
-    await fs.writeFile(CONFIG_FILE_PATH, JSON.stringify(updatedConfig, null, 2), 'utf-8');
-  } catch (err) {
-    // In serverless read-only filesystems (e.g. Netlify/Lambda), local fs writes are silently caught
-    console.warn('Could not write to local site-config.json in serverless environment:', err);
-  }
-}
 
 export async function POST(req: NextRequest) {
   try {
@@ -80,6 +57,7 @@ export async function POST(req: NextRequest) {
       if (mimeType.includes('png')) extension = 'png';
       else if (mimeType.includes('webp')) extension = 'webp';
       else if (mimeType.includes('gif')) extension = 'gif';
+      else if (mimeType.includes('avif')) extension = 'avif';
       else extension = 'jpg';
     } else {
       // JSON body with base64 data
@@ -87,7 +65,7 @@ export async function POST(req: NextRequest) {
       const base64Data = json.image || json.base64;
       if (!base64Data || typeof base64Data !== 'string') {
         return NextResponse.json(
-          { success: false, error: 'Invalid image data' },
+          { success: false, error: 'Invalid image data received' },
           { status: 400 }
         );
       }
@@ -122,6 +100,7 @@ export async function POST(req: NextRequest) {
       if (mimeType.includes('png')) extension = 'png';
       else if (mimeType.includes('webp')) extension = 'webp';
       else if (mimeType.includes('gif')) extension = 'gif';
+      else if (mimeType.includes('avif')) extension = 'avif';
       else extension = 'jpg';
     }
 
@@ -132,17 +111,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Generate unique timestamped filename for Supabase Storage
-    const timestamp = Date.now();
-    const filename = `founder-portrait-${timestamp}.${extension}`;
-
-    let permanentImageUrl = '';
-
     const hasSupabase = getSupabaseCredentials();
 
     if (hasSupabase) {
       // Primary Production Flow: Upload to Supabase Storage 'founder-portraits' bucket
-      const uploadResult = await uploadPortraitToSupabaseStorage(buffer, filename, mimeType);
+      const uploadResult = await uploadPortraitToSupabaseStorage(buffer, extension, mimeType);
 
       if (!uploadResult.success || !uploadResult.publicUrl) {
         return NextResponse.json(
@@ -150,36 +123,30 @@ export async function POST(req: NextRequest) {
             success: false,
             error: uploadResult.error || 'Failed to upload image to Supabase Storage bucket (founder-portraits).',
           },
-          { status: 502 }
+          { status: 400 }
         );
       }
 
-      permanentImageUrl = uploadResult.publicUrl;
-    } else {
-      // Fallback only if Supabase variables are not yet injected in this environment
-      console.warn('Supabase credentials not detected in process.env. Using data URI fallback.');
-      permanentImageUrl = `data:${mimeType};base64,${buffer.toString('base64')}`;
-    }
+      const permanentImageUrl = uploadResult.publicUrl;
 
-    // Update site config with the permanent URL
-    const config = await getOrInitConfig();
-    const updatedConfig: SiteConfig = {
-      ...config,
-      founder: {
-        ...config.founder,
+      return NextResponse.json({
+        success: true,
+        message: 'Founder profile photo uploaded and permanently saved to Supabase Storage',
+        url: permanentImageUrl,
         imagePath: permanentImageUrl,
-      },
-    };
-
-    await tryPersistConfig(updatedConfig);
-
-    return NextResponse.json({
-      success: true,
-      message: 'Founder profile photo uploaded and permanently saved to Supabase Storage',
-      url: permanentImageUrl,
-      imagePath: permanentImageUrl,
-      config: updatedConfig,
-    });
+        storagePath: uploadResult.storagePath,
+        bucket: uploadResult.bucket,
+      });
+    } else {
+      // Fallback only if Supabase environment variables are missing
+      const dataUri = `data:${mimeType};base64,${buffer.toString('base64')}`;
+      return NextResponse.json({
+        success: true,
+        message: 'Supabase credentials not configured. Temporary preview loaded.',
+        url: dataUri,
+        imagePath: dataUri,
+      });
+    }
   } catch (error: any) {
     console.error('Error handling profile photo upload:', error);
     return NextResponse.json(
