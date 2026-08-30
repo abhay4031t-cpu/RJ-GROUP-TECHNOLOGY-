@@ -430,7 +430,7 @@ export async function uploadPortraitToSupabaseStorage(
       ) {
         return {
           success: false,
-          error: `Supabase Storage Bucket "${bucket}" not found in project ${creds.url}. Please ensure the bucket "${bucket}" exists in your Supabase project.`,
+          error: `Founder portrait upload failed.\nBucket: ${bucket}\nPath: ${relativePath}\nReason: Bucket "${bucket}" not found in Supabase project (${creds.url}). Please ensure the bucket exists and is set to Public in Supabase Storage.`,
         };
       }
 
@@ -443,18 +443,18 @@ export async function uploadPortraitToSupabaseStorage(
         if (!isServiceRole) {
           return {
             success: false,
-            error: `Supabase Storage RLS Policy Error: The server is currently using an ANON key because SUPABASE_SERVICE_ROLE_KEY is not set. In Supabase, the 'founder-portraits' bucket has RLS enabled with only a public SELECT policy. Please add SUPABASE_SERVICE_ROLE_KEY to your environment variables (Settings / Hosting env vars) so the server can upload securely without requiring public INSERT policies.`,
+            error: `Founder portrait upload failed.\nBucket: ${bucket}\nPath: ${relativePath}\nReason: Supabase Storage RLS Policy error. The server is missing SUPABASE_SERVICE_ROLE_KEY and attempted upload with an ANON key. Please configure SUPABASE_SERVICE_ROLE_KEY in your hosting environment variables (or Netlify/Cloud settings) so the server can upload securely.`,
           };
         }
         return {
           success: false,
-          error: `Supabase Storage RLS Policy error on Bucket "${bucket}", Path: "${relativePath}". Please verify the SUPABASE_SERVICE_ROLE_KEY configured in your server environment variables.`,
+          error: `Founder portrait upload failed.\nBucket: ${bucket}\nPath: ${relativePath}\nReason: Supabase Storage RLS Policy error (${rawErrorMsg}). Please verify that SUPABASE_SERVICE_ROLE_KEY is valid.`,
         };
       }
 
       return {
         success: false,
-        error: `Supabase Storage Error for Bucket "${bucket}", Path "${relativePath}": ${rawErrorMsg}`,
+        error: `Founder portrait upload failed.\nBucket: ${bucket}\nPath: ${relativePath}\nReason: ${rawErrorMsg}`,
       };
     }
 

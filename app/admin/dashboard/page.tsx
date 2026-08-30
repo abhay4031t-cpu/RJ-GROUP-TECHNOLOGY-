@@ -67,6 +67,7 @@ export default function AdminDashboardPage() {
   const [configSaveSuccess, setConfigSaveSuccess] = useState(false);
   const [isSavingConfig, setIsSavingConfig] = useState(false);
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
+  const [localPhotoPreview, setLocalPhotoPreview] = useState<string | null>(null);
   const [photoUploadError, setPhotoUploadError] = useState<string | null>(null);
   const [photoUploadSuccess, setPhotoUploadSuccess] = useState<string | null>(null);
 
@@ -182,7 +183,7 @@ export default function AdminDashboardPage() {
     if (!file) return;
 
     if (!file.type.startsWith('image/')) {
-      setPhotoUploadError('Please select a valid image file (JPG, PNG, WebP, GIF).');
+      setPhotoUploadError('Please select a valid image file (JPG, JPEG, PNG, WebP).');
       return;
     }
 
@@ -190,6 +191,10 @@ export default function AdminDashboardPage() {
       setPhotoUploadError(`Image file exceeds 10MB limit (${(file.size / (1024 * 1024)).toFixed(1)}MB). Please choose a smaller image.`);
       return;
     }
+
+    // Immediately show the exact selected image in the admin preview without modifying it
+    const instantLocalUrl = URL.createObjectURL(file);
+    setLocalPhotoPreview(instantLocalUrl);
 
     setPhotoUploadError(null);
     setPhotoUploadSuccess(null);
@@ -210,10 +215,10 @@ export default function AdminDashboardPage() {
           saveSiteConfig(updated);
           return updated;
         });
-        setPhotoUploadSuccess('Profile picture uploaded and permanently saved to Supabase Storage!');
+        setPhotoUploadSuccess('Exact founder photograph uploaded and permanently saved to Supabase Storage!');
         setTimeout(() => setPhotoUploadSuccess(null), 5000);
       } else {
-        setPhotoUploadError(res.error || 'Failed to upload and save image.');
+        setPhotoUploadError(res.error || 'Failed to upload image to Supabase Storage.');
       }
     } catch (err: any) {
       setPhotoUploadError(err?.message || 'Error occurred during image upload.');
@@ -654,9 +659,9 @@ export default function AdminDashboardPage() {
               )}
 
               {photoUploadError && (
-                <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium flex items-center gap-2.5 animate-in fade-in duration-200">
-                  <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0" />
-                  <span>{photoUploadError}</span>
+                <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-mono whitespace-pre-line leading-relaxed flex items-start gap-2.5 animate-in fade-in duration-200">
+                  <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0 mt-1.5" />
+                  <div className="flex-1 overflow-x-auto">{photoUploadError}</div>
                 </div>
               )}
 
@@ -668,8 +673,8 @@ export default function AdminDashboardPage() {
                   </label>
                   <div className="relative w-full aspect-[4/5] max-w-[220px] mx-auto md:mx-0 rounded-2xl overflow-hidden bg-[#F5F8FC] border border-[#E4E7EC] shadow-sm group">
                     <Image
-                      key={siteConfig.founder.imagePath}
-                      src={siteConfig.founder.imagePath || '/abhay-maurya.jpg'}
+                      key={localPhotoPreview || siteConfig.founder.imagePath}
+                      src={localPhotoPreview || siteConfig.founder.imagePath || '/abhay-maurya.jpg'}
                       alt={siteConfig.founder.name}
                       fill
                       unoptimized
@@ -681,7 +686,7 @@ export default function AdminDashboardPage() {
                     {isUploadingPhoto && (
                       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm flex flex-col items-center justify-center p-4 text-center">
                         <div className="w-6 h-6 border-2 border-white border-t-transparent rounded-full animate-spin mb-2" />
-                        <span className="text-xs font-mono text-white font-medium">Uploading & Saving...</span>
+                        <span className="text-xs font-mono text-white font-medium">Uploading to Supabase...</span>
                       </div>
                     )}
                   </div>
@@ -692,13 +697,13 @@ export default function AdminDashboardPage() {
                     </label>
                     <input
                       type="file"
-                      accept="image/jpeg,image/png,image/webp,image/gif"
+                      accept="image/jpeg,image/jpg,image/png,image/webp"
                       disabled={isUploadingPhoto}
                       onChange={handlePhotoUpload}
                       className="block w-full text-xs text-[#667085] file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border file:border-[#E4E7EC] file:text-xs file:font-bold file:bg-[#EFF6FF] file:text-[#155EEF] hover:file:bg-[#DBEAFE] disabled:opacity-50 cursor-pointer transition-colors"
                     />
                     <p className="text-[10px] text-[#98A2B3] font-mono">
-                      JPG, PNG, WebP up to 10MB. Uploads directly to Supabase Storage (founder-portraits) for permanent cloud hosting.
+                      JPG, PNG, WebP up to 10MB. Uploads exact file directly to Supabase Storage (founder-portraits).
                     </p>
                   </div>
 

@@ -153,8 +153,9 @@ export function PhotoReplacerModal({
 
           {/* Error Notice */}
           {errorMessage && (
-            <div className="mt-4 p-3 bg-rose-50 border border-rose-200 rounded-xl flex items-center gap-2 text-xs text-rose-700 font-medium">
-              <span>{errorMessage}</span>
+            <div className="mt-4 p-3.5 bg-rose-50 border border-rose-200 rounded-xl flex items-start gap-2 text-xs text-rose-800 font-mono whitespace-pre-line leading-relaxed">
+              <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0 mt-1" />
+              <div className="flex-1 overflow-x-auto">{errorMessage}</div>
             </div>
           )}
 
