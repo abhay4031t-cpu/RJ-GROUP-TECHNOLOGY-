@@ -189,6 +189,35 @@ export const SITE_DATA = {
       ],
       iconName: 'Cpu',
     },
+
+    {
+      id: 'service-07',
+      number: 'SERVICE 07',
+      title: 'E-commerce & Shopify Solutions',
+      shortDesc: 'Professional online stores built to showcase products, simplify checkout, and support business growth.',
+      fullDesc: 'We create and improve e-commerce experiences, including Shopify store setup, storefront design, product organization, payment setup guidance, and conversion-focused shopping journeys.',
+      deliverables: [
+        'Shopify store setup and customization',
+        'Responsive product and collection pages',
+        'Store navigation and checkout experience improvements',
+        'Product presentation and conversion-focused design',
+      ],
+      iconName: 'Globe',
+    },
+    {
+      id: 'service-08',
+      number: 'SERVICE 08',
+      title: 'UGC Ads & Creative Production',
+      shortDesc: 'Short-form product videos, UGC-style ad creatives, and social media content for digital campaigns.',
+      fullDesc: 'We help brands communicate product value through engaging UGC-style creative concepts, short-form video ads, scripts, and social media assets designed for digital platforms.',
+      deliverables: [
+        'UGC-style product ad concepts and scripts',
+        'Short-form Reels and video ad creatives',
+        'Social media campaign visuals',
+        'Creative variations for testing and optimization',
+      ],
+      iconName: 'Palette',
+    },
   ] as ServiceItem[],
   whyUs: [
     {
