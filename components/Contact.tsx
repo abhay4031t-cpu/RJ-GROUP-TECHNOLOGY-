@@ -159,7 +159,7 @@ export function Contact({ onOpenInbox: _onOpenInbox }: ContactProps) {
                           WhatsApp Chat
                         </span>
                         <span className="text-sm font-bold text-[#101828]">
-                          Instant Message
+                           +91 9839225582
                         </span>
                       </div>
                     </div>
