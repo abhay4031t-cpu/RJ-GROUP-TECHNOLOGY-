@@ -83,9 +83,9 @@ export const SITE_DATA = {
     heading: 'BUILDING TRUST. CREATING VALUE.',
     subheading:
       'Ready to elevate your online presence, automate operations, or join our partner network? Let’s start a conversation.',
-    email: 'RJGROUPTECH@gmail.com',
-    displayEmail: 'RJGROUPTECH@gmail.com',
-    whatsapp: 'https://wa.me/?text=Hello%20Abhay%2C%20I%20would%20like%20to%20discuss%20a%20project%20with%20RJ%20GROUP',
+    email: 'rjgrouptech@gmail.com',
+    displayEmail: 'rjgrouptech@gmail.com',
+    whatsapp: 'https://wa.me/919839225582?text=Hello%20RJ%20GROUP%2C%20I%20would%20like%20to%20discuss%20a%20project.',
     whatsappLabel: 'WhatsApp Chat',
     linkedin: 'https://www.linkedin.com/in/rj-abhay-3092a2289',
     linkedinLabel: 'Abhay Maurya on LinkedIn',
